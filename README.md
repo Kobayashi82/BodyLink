@@ -37,7 +37,7 @@ El programa lee los sensores y el mando real, y crea un mando virtual de Xbox qu
 
 ## Hoja de ruta
 
-- [ ] Prueba de la cinta: leer la velocidad por Bluetooth y ver si acepta órdenes
+- [x] Prueba de la cinta: leer la velocidad por Bluetooth y ver si acepta órdenes
 - [ ] Mando virtual con el avance según la cinta
 - [ ] Kingdom Come: Deliverance, andando
 - [ ] Cámara lateral para detectar el paso

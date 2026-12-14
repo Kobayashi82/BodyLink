@@ -37,7 +37,7 @@ The program reads the sensors and the real gamepad, and creates a virtual Xbox c
 
 ## Roadmap
 
-- [ ] Treadmill test: read the speed over Bluetooth and see if it accepts commands
+- [x] Treadmill test: read the speed over Bluetooth and see if it accepts commands
 - [ ] Virtual gamepad that moves forward with the treadmill
 - [ ] Kingdom Come: Deliverance, walking
 - [ ] Side camera to detect steps
