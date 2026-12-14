@@ -1,0 +1,311 @@
+# BodyLink
+
+> Tu cuerpo como mando: andar, correr, cabalgar, pelear y cargar en videojuegos usando una cinta de correr, una bici estática, cámaras y sensores.
+
+Proyecto separado de **K-Fitness**. Primer objetivo: **Kingdom Come: Deliverance**. Después se amplía a otros juegos.
+
+---
+
+## 1. Idea general
+
+- Al andar en la cinta, el personaje anda. Si me paro, se para.
+- Con un botón, el personaje corre y la cinta sube la velocidad.
+- Con un mando normal giro la cámara y el personaje, pero el avance y el retroceso los marca mi cuerpo.
+- El paisaje es el mundo del juego.
+- A futuro: combate con los brazos, la bici estática como caballo y cargas físicas en Death Stranding.
+
+---
+
+## 2. Hardware
+
+### Cinta: MERACH T12 (versión con inclinación automática del 15%, T12B2)
+
+- Velocidad: 0,8–12 km/h. Inclinación automática de hasta el 15%.
+- Compatible con Kinomap y Zwift → casi seguro habla **Bluetooth FTMS** (Fitness Machine Service).
+- **Lectura**: velocidad e inclinación en tiempo real (seguro).
+- **Control**: FTMS permite enviar velocidad e inclinación objetivo, pero no todas las cintas lo implementan → hay que comprobarlo.
+- **Sin marcha atrás** (ninguna cinta doméstica la tiene).
+- **Primer paso**: script en Python con `bleak` (o nRF Connect en el móvil) para listar servicios y ver qué se puede leer y escribir.
+
+### Cámaras: móviles Redmi 9
+
+- **No** mandar vídeo al PC (DroidCam, Iriun, IP Webcam): la compresión y la red suman 100–250 ms.
+- **Sí**: app Android propia que haga la detección de pose en el móvil y mande solo los puntos por **UDP**:
+  1. CameraX a la resolución mínima útil.
+  2. ML Kit Pose Detection (modo *fast*) o MediaPipe Pose Landmarker *lite*.
+  3. Puntos clave (muñecas, codos, hombros, caderas, rodillas, tobillos) + marca de tiempo → UDP al PC.
+- Rendimiento esperado: cámara a 30 fps, Helio G80 a ~20–30 fps de inferencia, **~60–90 ms** de latencia total.
+- Reparto inicial:
+  - **Móvil lateral**: piernas → anda / parado + freno de seguridad (la latencia no es crítica).
+  - **Móvil frontal**: brazos → dirección del ataque y bloqueo.
+
+### Espada: Wiimote (sin MotionPlus) + Nunchuk
+
+- **Wiimote**: acelerómetro de 3 ejes (~100 Hz por Bluetooth, latencia muy baja), vibración y altavoz. Sin giroscopio.
+  - Detecta muy bien **cuándo** se golpea y con **qué fuerza**.
+  - La orientación solo es fiable cuando está quieto (por la gravedad).
+- **Montaje**: Wiimote como **empuñadura** de una espada de espuma, **no en la punta**:
+  - El acelerómetro (±3 g) se satura en la punta.
+  - Con peso en la punta cansa la muñeca.
+  - En la empuñadura los botones quedan a mano.
+  - Más seguro si se golpea algo sin querer.
+- **Nunchuk** (mano izquierda): stick para girar la cámara y el personaje; C y Z para correr y saltar. Así no hace falta el mando de Xbox mientras se juega.
+- **Conexión**: Bluetooth HID (en Windows puede dar guerra; ver la guía de emparejado de Dolphin o usar una DolphinBar). Lectura con `hidapi` (Python) o `wiiuse` (C).
+- **Mejora barata opcional**: adaptador MotionPlus de segunda mano → giroscopio y orientación real.
+
+### Extras opcionales
+
+- **Pulseras IMU**: ESP32 + MPU6050 en cada muñeca, por ESP-NOW (2–5 ms). La cámara da la dirección y la pulsera el momento del golpe.
+- **Sensor de cadencia** para la bici: Bluetooth CSC (20–30 €) o imán + reed switch + ESP32.
+- **Células de carga** (HX711 + ESP32) y/o **lectores NFC** (RC522) para Death Stranding.
+
+---
+
+## 3. Arquitectura de software
+
+### Mando virtual (sin mods)
+
+- **ViGEmBus** crea un mando de Xbox virtual.
+- **HidHide** oculta el mando real al juego.
+- El programa lee el mando real y reenvía al virtual:
+  - Stick derecho y botones → tal cual.
+  - **Eje Y del stick izquierdo** → generado a partir de la velocidad de la cinta y la detección de paso.
+- ViGEm también devuelve al programa la **vibración** que manda el juego (útil en Death Stranding).
+
+### Lógica de movimiento
+
+- A 0 km/h, o si la cámara no detecta paso, el stick está en reposo.
+- Al andar, el stick se inclina en proporción a la velocidad.
+- Por encima de un umbral, se mantiene pulsado **correr**.
+- **Manda la cinta** (velocidad real → stick), no al revés: la cinta tarda segundos en acelerar y el personaje no.
+- Botón de correr: sube la cinta por FTMS (si acepta control) y el sprint se activa cuando la velocidad real pasa el umbral.
+
+### Modos
+
+- **Modo pausa**: botón para combate, diálogos e inventario. Para la cinta y devuelve el control total al mando.
+- Con mod o lectura de memoria: detectar automáticamente combate, diálogo, menú o montado y cambiar de modo solo.
+
+### Perfiles por juego (como plugins)
+
+Cada juego es un archivo de configuración:
+- Qué eje o botón mueve cada dispositivo (cinta, bici, brazos…).
+- Botones de correr, atacar, bloquear, recoger…
+- De dónde sale el estado del juego (mod, memoria, OCR o nada).
+
+Así añadir un juego nuevo no exige reescribir el programa.
+
+---
+
+## 4. Detección corporal
+
+### Andar vs. parado
+
+- MediaPipe Pose: tobillos y rodillas alternando = paso.
+- Cinta en marcha **sin paso** → parar la cinta (seguridad).
+
+### Combate (KCD): el ataque se hace físicamente
+
+El combate de KCD es direccional, así que se traduce bien. **Todo el combate es físico**; los botones solo para lo que no tiene gesto natural.
+
+**Con el cuerpo y la espada (Wiimote + cámara)**
+
+| Gesto | Acción |
+|---|---|
+| Blandir la espada | Atacar (lo detecta el acelerómetro) |
+| Fuerza del golpe | Golpe fuerte o flojo |
+| Hacia dónde se mueve la espada | Dirección del ataque |
+| Espada en horizontal delante del cuerpo | Bloqueo |
+| Empuje hacia delante | Estocada |
+| Empezar el golpe y frenarlo en seco | Finta |
+| Inclinarse, echarse atrás, agacharse | Esquivar / agacharse (cámara) |
+
+**Dirección sin MotionPlus**
+- Justo antes del golpe el mando está casi quieto → la gravedad da su inclinación.
+- Al empezar el golpe, el pico de aceleración indica hacia dónde se mueve.
+- Combinado → arriba, abajo, izquierda, derecha aproximados. La cámara (muñeca respecto al hombro) confirma o corrige.
+
+**Con botones (solo lo no gestual)**
+- **A**: interactuar o recoger.
+- **Cruceta**: objetos rápidos (antorcha, poción…).
+- **Nunchuk**: stick para la cámara; C y Z para correr y saltar.
+- Inventario, mapa y menús → modo pausa con el mando normal.
+
+**Notas**
+- Reparto: la cámara da la **dirección** y el Wiimote el **momento** del golpe (justo donde la cámara es lenta).
+- Bloqueos perfectos y contraataques maestros tienen ventanas muy cortas → la latencia importa.
+- **Durante el combate la cinta debe estar parada** (nada de espadazos sobre una cinta en marcha).
+- Referencia para probar sensaciones: *Zelda: Skyward Sword* de Wii en Dolphin (requiere MotionPlus).
+
+### Reducir latencia (por orden de impacto)
+
+1. **Cámara**: más fps y menos resolución; exposición manual y corta con buena luz; buffer a 1 (`cv2.CAP_PROP_BUFFERSIZE = 1`) y un hilo que se quede solo con el último frame. (Si se usa cámara USB, la PS3 Eye llega a 187 fps a 320×240.)
+2. **Modelo**: versiones ligeras (MediaPipe lite, MoveNet Lightning, RTMPose + TensorRT); recortar la zona de interés; **One Euro Filter** para suavizar sin añadir retraso.
+3. **Detectar la intención**: disparar el ataque cuando la aceleración de la muñeca pasa un umbral, al **inicio** del gesto. Se ganan 100–200 ms.
+4. **Medir**: grabar a 240 fps con el móvil el brazo y la pantalla juntos y contar frames.
+5. Si no basta: **pulseras IMU**.
+
+### Varias cámaras sobre las mismas partes del cuerpo
+
+**Ventajas**:
+- **Profundidad 3D** (las estocadas hacia delante casi no se ven con una sola cámara).
+- **Oclusiones** (un brazo cruzado delante del cuerpo).
+- **Más fiabilidad** (te quedas con la vista más segura).
+- **Menos latencia**: dos cámaras a 30 fps desfasadas ≈ una muestra cada ~16 ms.
+
+**Costes**: sincronizar relojes (ping UDP tipo NTP), calibrar y fusionar las vistas.
+
+**Dos niveles**:
+1. **Sin triangular**: cada cámara en 2D y el PC elige el punto más fiable o el primero que detecta el golpe.
+2. **3D completo**: triangulación. Herramientas: **Pose2Sim**, **FreeMoCap**.
+
+Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móvil para brazos solo si hay problemas de oclusión o profundidad.
+
+### Calibración con tablero
+
+- OpenCV detecta las esquinas interiores del tablero y calcula:
+  - **Intrínsecos** de cada cámara (focal, distorsión). Una vez por móvil.
+  - **Extrínsecos**: posición relativa entre cámaras (15–30 capturas con el tablero visible en las dos a la vez).
+- **Tablero de ajedrez real**: vale para probar, pero no es lo ideal:
+  - Es simétrico (7×7 esquinas) → ambigüedad de 180° en estéreo.
+  - Contraste bajo y brillo de la madera.
+  - Marcos y coordenadas pintadas pueden confundir la detección.
+- **Mejor**:
+  - Patrón impreso de **10×7 cuadros (9×6 esquinas)**, mate, pegado a algo rígido. Medir el tamaño real del cuadro.
+  - **ChArUco** (lo mejor): funciona aunque se vea parcialmente y sin ambigüedad. Lo genera OpenCV y lo soporta Pose2Sim.
+  - Truco: mostrar el patrón en una tablet o móvil (vigilar reflejos).
+
+---
+
+## 5. Seguridad
+
+- Si me paro, la cinta **sigue moviéndose** → la cámara lateral debe detectarlo y parar la cinta.
+- Usar **siempre la llave de seguridad** de la cinta.
+- Cinta **parada en combate**.
+- Ojo al **mareo** al girar la cámara mientras se anda recto (giros lentos).
+- Con peso a la espalda, empezar con poco.
+- Botellas bien cerradas cerca de la cinta y del ordenador.
+
+---
+
+## 6. Juegos
+
+### Kingdom Come: Deliverance (primer objetivo)
+
+- Andar y correr con la cinta, combate con los brazos, caballo con la bici.
+- Admite mods → se puede leer el estado (combate, diálogo, montado) y automatizar los modos.
+- La inclinación de la cinta es difícil de sacar del terreno → fija o manual.
+
+### Bici estática como caballo (también KCD)
+
+Marchas del caballo según la cadencia:
+
+| Cadencia | Marcha |
+|---|---|
+| < 40 rpm | Al paso |
+| 40–70 rpm | Trote |
+| 70–90 rpm | Medio galope |
+| > 90 rpm | Galope |
+
+- Lectura: FTMS si la bici lo tiene; si no, sensor CSC o imán + reed switch + ESP32.
+- Montado → manda la bici; a pie → manda la cinta.
+- Si la bici tiene resistencia controlable: más dura en cuestas o campo a través.
+
+### Red Dead Redemption 2
+
+- El mejor para pasear y cabalgar, con primera persona y paisajes brutales.
+- Combate con armas de fuego → la espada y los golpes no aplican.
+
+### Death Stranding (Director's Cut)
+
+- Literalmente un juego de andar.
+- **Equilibrio con el cuerpo** (MediaPipe, inclinación de hombros respecto a la cadera):
+  - Inclinarse a la izquierda → L2 (proporcional).
+  - Inclinarse a la derecha → R2.
+  - Manos al pecho (agarrar correas) → L2 + R2.
+- **Vibración** del mando virtual (ViGEm) = Sam pierde el equilibrio → aviso, bajar algo la cinta, o reenviar la vibración a un mando real.
+- **Mods**: pocos y sin herramientas oficiales. Lo útil es la **Cheat Table de Cheat Engine** (Nexus):
+  - Abrir el `.CT` (XML), copiar los punteros y leerlos desde Python con `pymem`.
+  - Datos: peso de la carga, estamina, en vehículo…
+  - Es de enero de 2023 → puede que haya que volver a buscar punteros con Cheat Engine.
+  - Solo para la Director's Cut.
+- **Peso de la carga** (si no se lee de memoria): perfil manual (ligero, medio, pesado), OCR del menú de carga, o peso físico real.
+- **Cuestas**: no se leen directamente → aproximar por la diferencia de velocidad o fijar por zona.
+
+#### Paquetes físicos: botellas de agua
+
+- **Recoger un paquete** = coger una botella de un soporte.
+- **Entregar** = dejar la botella en otro soporte.
+- **Mochila** = llevar las botellas encima (peso real; con botellas de 1,5 L, 5 paquetes = 7,5 kg).
+- **Soportes en el manillar o la consola de la cinta**: uno de recogida a un lado y otro de entrega al otro. Se usan parado (Sam también se para), sin bajarse.
+- **Detección en los soportes**:
+  - Célula de carga (HX711) con umbral (p. ej. > 500 g de diferencia durante 0,5 s). La vibración de la cinta no afecta a algo tan grande.
+  - O NFC (RC522) con una pegatina en cada botella.
+  - O cámara (MediaPipe Hands + YOLO), menos fiable.
+- **Mochila**: **no** usar peso (bota al andar). Opciones:
+  - NFC dentro de la mochila (ESP32 + RC522 con batería).
+  - O simplemente: botellas en la mochila = recogidas − entregadas (solo dos sensores, ambos en el manillar).
+- Equivalencia configurable, p. ej. 1 botella = 10 kg en el juego. Con lectura de memoria: "Sam lleva 40 kg, tú llevas 3 botellas → coge otra".
+
+### Otros candidatos
+
+- **Kingdom Come: Deliverance II**: la misma base.
+- **Skyrim**: probablemente el mejor técnicamente (primera persona, caballo, espadas, SKSE para leer el estado, mods de survival).
+- **Mount & Blade II: Bannerlord**: combate direccional como KCD; andar solo en batallas y ciudades.
+- **Assassin's Creed Odyssey / Valhalla**: mundos enormes, caballo y melé, en tercera persona y más arcade.
+
+**Andar y explorar**
+- **Oblivion Remastered**: primera persona, caballo y espadas, mucho modding.
+- **Dragon's Dogma 2**: casi sin viaje rápido; andar es el núcleo.
+- **Firewatch**: paseo corto por el bosque; buena primera prueba tranquila.
+- **Ghost of Tsushima**: caballo y katana, ritmo contemplativo (tercera persona).
+
+**Carga y peso (botellas en la mochila)**
+- **S.T.A.L.K.E.R. 2**: primera persona, mucho andar, el peso te ralentiza. El mejor candidato después de KCD.
+- **The Long Dark**: supervivencia a pie en la nieve, peso de mochila.
+- **Fallout 4**: peso de inventario, modding fácil (F4SE).
+
+**Bici**
+- **Lonely Mountains: Downhill**: bici de montaña; la cadencia marca la velocidad.
+
+**Brazos y gestos**
+- **Minecraft**: picar y pegar con el brazo; mods (Fabric) para leer y hacer de todo. Ideal para prototipar.
+- **Mirror's Edge Catalyst**: correr en primera persona; saltos y agacharse detectados por cámara.
+- **Zelda: Skyward Sword HD (emulado)**: espada por movimiento; los emuladores aceptan movimiento por el protocolo **DSU (cemuhook)**. También trepar o planear en *Breath of the Wild*.
+
+**Descartado por ahora**: GTA V.
+
+---
+
+## 7. Hoja de ruta
+
+1. **Cinta**: script Python + `bleak` → leer FTMS y comprobar si acepta control de velocidad e inclinación.
+2. **Mando virtual**: ViGEmBus + HidHide → reenviar el mando real y generar el eje Y desde la velocidad de la cinta.
+3. **KCD andando**: andar y correr con la cinta; modo pausa manual.
+4. **Cámara lateral**: app Android (pose en el móvil + UDP) → detección de paso + freno de seguridad.
+5. **Mod de KCD**: estado del juego → modos automáticos.
+6. **Combate**: Wiimote como espada (momento y fuerza) + móvil frontal (dirección) + Nunchuk (cámara y botones); medir latencia; MotionPlus o pulseras IMU si hace falta.
+7. **Bici como caballo**.
+8. **Perfiles por juego** → RDR2, Death Stranding (equilibrio, vibración, memoria, botellas).
+9. **Multicámara y calibración** (ChArUco, Pose2Sim) si hace falta 3D.
+
+---
+
+## 8. Nombre
+
+**BodyLink**. Se descartó *BodySync* porque ya lo usan varias apps de fitness y salud. Alternativa con más personalidad: *Somalink* (libre).
+
+---
+
+## 9. Notas de revisión (2026-12-14)
+
+Sin comprobar todavía: son avisos para tener en cuenta antes de programar.
+
+- **La cinta lo decide todo.** No está confirmado que la MERACH T12 tenga FTMS. K-Fitness necesita la misma prueba: se hace una vez (cinta encendida, app de MERACH cerrada, escanear desde el PC) y sirve para los dos.
+- **Una sola conexión.** Lo normal es que la cinta solo admita un programa por Bluetooth a la vez. Mejor que se conecte uno y le pase los datos al otro; así, lo que se ande jugando cuenta en K-Fitness.
+- **El freno por cámara es una ayuda, no la seguridad.** Puede fallar: la llave de la cinta, siempre enganchada a la ropa.
+- **Al principio, solo andar.** Correr mirando una pantalla y con un mando en la mano es lo más arriesgado.
+- **ViGEmBus ya no se mantiene.** Debería seguir funcionando, pero hay que mirar alternativas antes de depender de él.
+- **La bici no tiene Bluetooth:** necesita el sensor de cadencia (CSC, o imán + reed switch + ESP32).
+- **El combate, lo último:** es la parte más difícil. Con los pasos 1 a 3 de la hoja de ruta ya hay algo jugable.
+
+**Primer prototipo:** leer la velocidad de la cinta y mover el stick del mando virtual en KCD. Nada más.
