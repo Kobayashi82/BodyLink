@@ -21,11 +21,12 @@ Proyecto separado de **K-Fitness**. Primer objetivo: **Kingdom Come: Deliverance
 ### Cinta: MERACH T12 (versión con inclinación automática del 15%, T12B2)
 
 - Velocidad: 0,8–12 km/h. Inclinación automática de hasta el 15%.
-- Compatible con Kinomap y Zwift → casi seguro habla **Bluetooth FTMS** (Fitness Machine Service).
-- **Lectura**: velocidad e inclinación en tiempo real (seguro).
-- **Control**: FTMS permite enviar velocidad e inclinación objetivo, pero no todas las cintas lo implementan → hay que comprobarlo.
+- **Comprobado el 14-12-2026** desde el PC (código en K-Fitness, `devices/examples/cinta_ordenes.rs`; detalles en su plan, apartado 5):
+  - **Lectura**: por Bluetooth FTMS, velocidad, inclinación, distancia, tiempo y calorías, cerca de una vez por segundo.
+  - **Control**: funciona (arrancar, velocidad, inclinación y parar), pero por el protocolo **FitShow**; por FTMS lo rechaza.
+  - **No sabe si hay alguien encima** ni envía los pasos: para eso hace falta la cámara.
+  - **Sensores de pulso de los agarres**: no valen como mando. Dan un solo número para las dos manos, sin distinguir izquierda y derecha.
 - **Sin marcha atrás** (ninguna cinta doméstica la tiene).
-- **Primer paso**: script en Python con `bleak` (o nRF Connect en el móvil) para listar servicios y ver qué se puede leer y escribir.
 
 ### Cámaras: móviles Redmi 9
 
@@ -278,7 +279,7 @@ Marchas del caballo según la cadencia:
 
 ## 7. Hoja de ruta
 
-1. **Cinta**: script Python + `bleak` → leer FTMS y comprobar si acepta control de velocidad e inclinación.
+1. **Cinta** (comprobado, 14-12-2026): se lee por FTMS y se controla por FitShow.
 2. **Mando virtual**: ViGEmBus + HidHide → reenviar el mando real y generar el eje Y desde la velocidad de la cinta.
 3. **KCD andando**: andar y correr con la cinta; modo pausa manual.
 4. **Cámara lateral**: app Android (pose en el móvil + UDP) → detección de paso + freno de seguridad.
@@ -298,9 +299,9 @@ Marchas del caballo según la cadencia:
 
 ## 9. Notas de revisión (2026-12-14)
 
-Sin comprobar todavía: son avisos para tener en cuenta antes de programar.
+Son avisos para tener en cuenta antes de programar.
 
-- **La cinta lo decide todo.** No está confirmado que la MERACH T12 tenga FTMS. K-Fitness necesita la misma prueba: se hace una vez (cinta encendida, app de MERACH cerrada, escanear desde el PC) y sirve para los dos.
+- **La cinta vale.** Se lee y se controla desde el PC (ver apartado 2). Al ritmo de un dato por segundo, el personaje tardará hasta un segundo en enterarse de un cambio.
 - **Una sola conexión.** Lo normal es que la cinta solo admita un programa por Bluetooth a la vez. Mejor que se conecte uno y le pase los datos al otro; así, lo que se ande jugando cuenta en K-Fitness.
 - **El freno por cámara es una ayuda, no la seguridad.** Puede fallar: la llave de la cinta, siempre enganchada a la ropa.
 - **Al principio, solo andar.** Correr mirando una pantalla y con un mando en la mano es lo más arriesgado.
