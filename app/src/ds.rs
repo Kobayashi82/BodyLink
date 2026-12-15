@@ -42,7 +42,8 @@ pub struct Sam {
 /// el jugador (+0x48), comprobado por su tabla virtual → la posición, 3 f64 en +0xE8 (z arriba). El giro, por analogía con
 /// el primero, 9 f32 justo detrás (+0x100); si no tiene sentido, se deja sin rumbo y la cuesta sale de por dónde va. En un
 /// vehículo, su padre en +0x90 (el +0x70 del primero, desplazado como la posición), vacío a pie: encontrado comparando a Sam
-/// subido y bajado dos veces (2026-12-15).
+/// subido y bajado dos veces (2026-12-15). Su aguante: la pieza en +0x56E8 (tabla virtual ejecutable+0x3245E20), f32 en +0x13C
+/// de un máximo en +0x130 (1000; en +0x134, un techo algo menor): encontrado grabándolo al cansarse y al recuperarse.
 fn lee2(p: &Proceso) -> Option<Sam> {
     let gestor = p.puntero(p.base + 0x0623_DF40)?;
     let filas = p.puntero(gestor + 0x40)?;
@@ -61,7 +62,11 @@ fn lee2(p: &Proceso) -> Option<Sam> {
     let unidad = (fila1.0 * fila1.0 + fila1.1 * fila1.1 + fila1.2 * fila1.2 - 1.0).abs() < 0.05;
     let rumbo = (unidad && fila1.0.abs() + fila1.1.abs() > 0.01).then(|| fila1.1.atan2(fila1.0).to_degrees());
     let vehiculo = p.lee::<u64>(j + 0x90).is_some_and(|v| v != 0);
-    Some(Sam { pos, rumbo, vehiculo, aguante: None })
+    let aguante = p.puntero(j + 0x56e8).filter(|v| p.lee::<u64>(*v) == Some(p.base + 0x0324_5E20)).and_then(|v| {
+        let (hay, max) = (p.lee::<f32>(v + 0x13c)?, p.lee::<f32>(v + 0x130)?);
+        (max > 0.0 && hay.is_finite()).then(|| (hay / max).clamp(0.0, 1.0) as f64)
+    });
+    Some(Sam { pos, rumbo, vehiculo, aguante })
 }
 
 fn lee(p: &Proceso) -> Option<Sam> {
