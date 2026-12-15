@@ -76,13 +76,48 @@ Proyecto separado de **K-Fitness**. Primer objetivo: **Kingdom Come: Deliverance
   - **Eje Y del stick izquierdo** → generado a partir de la velocidad de la cinta y la detección de paso.
 - ViGEm también devuelve al programa la **vibración** que manda el juego (útil en Death Stranding).
 
-### Lógica de movimiento
+### El programa
 
-- A 0 km/h, o si la cámara no detecta paso, el stick está en reposo.
-- Al andar, el stick se inclina en proporción a la velocidad.
-- Por encima de un umbral, se mantiene pulsado **correr**.
-- **Manda la cinta** (velocidad real → stick), no al revés: la cinta tarda segundos en acelerar y el personaje no.
-- Botón de correr: sube la cinta por FTMS (si acepta control) y el sprint se activa cuando la velocidad real pasa el umbral.
+Rust con Tauri, como K-Fitness: una ventana y un icono en la bandeja. Por dentro, cinco piezas:
+
+1. **Enlace con K-Fitness**: recibe la cinta y le manda las órdenes; si se corta, se vuelve a conectar solo.
+2. **Mando real**: lo lee BodyLink; HidHide se lo oculta al juego.
+3. **Mando virtual** (ViGEm): el único que ve el juego.
+4. **Motor**: unas 100 veces por segundo junta el mando real y la cinta y decide qué hace el virtual.
+5. **Perfiles por juego**: un archivo por juego con qué hace cada botón.
+
+Pantallas:
+
+- **Estado**: una luz por pieza (K-Fitness, cinta, mando real, mando virtual, perfil) y un botón grande de **Pausa**.
+- **Mando**: qué botón del mando real es andar, correr, parar y pausa. Se configura pulsando («pulsa el botón de correr»).
+- **Cinta**: los límites propios (velocidad de andar, de correr y máxima; inclinación máxima) y lo que tarda la cinta en
+  cambiar de velocidad, que se mide sola. K-Fitness solo recorta a lo que da la cinta.
+- **Probar**, sin juego: los dos mandos dibujados en directo (el real y el virtual) con la velocidad de la cinta al lado;
+  un modo **sin cinta**, con una cinta simulada que tarda lo mismo que la de verdad, para probar desde la silla; y
+  **Medir la cinta** (pasa de 3 a 6 km/h y apunta cuánto tarda).
+
+### Andar y correr: el juego sigue a la cinta
+
+El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las piernas, no a la del botón.
+
+- **Arrancar**: de momento, siempre con el botón de la cinta (decidido el 15-12-2026). Al empezar a moverse, el personaje
+  anda. Más adelante se puede valorar que la arranque el stick, con cuenta atrás hablada y solo con la llave puesta.
+- **Andar**: el stick virtual se inclina en proporción a la velocidad real (por ejemplo, poco a 2 km/h y del todo a
+  5 km/h). Si la cámara no ve pasos, el stick vuelve a reposo.
+- **El stick izquierdo del mando real**, con la cinta en marcha, no hace falta tenerlo empujado: andar lo marca la cinta.
+  Empujarlo hacia delante con la cinta parada recuerda que hay que arrancarla. Tirar hacia atrás con la cinta en marcha
+  la para. Lo lateral pasa siempre tal cual.
+- **Correr**: el botón de correr (en KCD, pulsar el stick) pide la velocidad de correr. Mientras la cinta acelera, el
+  personaje anda cada vez más rápido; el sprint del juego se activa cuando la velocidad real pasa el umbral (por ejemplo
+  7 km/h), y el mando vibra un momento para avisar. Otra pulsación vuelve a la de andar.
+- **Afinar el ritmo**: la cruceta arriba y abajo sube o baja la velocidad de andar de 0,5 en 0,5 km/h.
+- **Dejar de correr**: el sprint se suelta al momento y la cinta baja detrás.
+- **Parar** (botón o pausa): la cinta se para y el stick vuelve a cero al momento.
+- **La regla**: lo que acelera espera a la cinta; lo que frena va enseguida. Que el personaje se pare un poco antes no
+  molesta y es más seguro; que corra antes que las piernas, sí.
+- **Hacia atrás y colocarse**: con la cinta parada, el stick izquierdo del mando real pasa tal cual (dar un paso atrás,
+  ponerse de lado). La cinta no tiene marcha atrás.
+- **Seguridad**: si se pierde K-Fitness o la cinta deja de mandar datos 2 segundos, stick a cero y se pide parar.
 
 ### Conexión con K-Fitness
 
@@ -295,7 +330,8 @@ Marchas del caballo según la cadencia:
 ## 7. Hoja de ruta
 
 1. **Cinta** (comprobado, 14-12-2026): se lee por FTMS y se controla por FitShow.
-2. **Mando virtual**: ViGEmBus + HidHide → reenviar el mando real y generar el eje Y desde la velocidad de la cinta.
+2. **Mando virtual y Probar**: enlace con K-Fitness, ViGEmBus + HidHide (reenviar el mando real y generar el eje Y desde
+   la velocidad de la cinta) y la pantalla Probar con la cinta simulada. Se prueba sin cinta ni juego.
 3. **KCD andando**: andar y correr con la cinta; modo pausa manual.
 4. **Cámara lateral**: app Android (pose en el móvil + UDP) → detección de paso + freno de seguridad.
 5. **Mod de KCD**: estado del juego → modos automáticos.
