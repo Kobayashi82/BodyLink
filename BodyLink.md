@@ -333,6 +333,13 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
   en los otros: agotado esprintando, la cinta baja a trotar). Sin leer aún: carga, escenas y combate. Se le podría hacer un
   mod de verdad (meter código en el juego, como openstrand), pero nadie ha encontrado cómo cambiar la velocidad de Sam: con el
   stick basta (decidido el 15-12-2026).
+- **On the Beach, hecho (2026-12-15) igual que el primero, sin mod:** BodyLink lee a Sam de la memoria (`ds::DS2`, solo la
+  compilación 23923251 / 1.10.89.0; registro `ds2.log`) con las direcciones del mod «Sam Overhaul» de gutzufuss1477
+  (gestor en ejecutable+0x0623DF40 → +0x40 → [0] → +0x48, comprobado por su tabla virtual; posición en +0xE8, giro en +0x100).
+  Medido con exoesqueleto puesto: el stick se para por debajo de 0,3; de 0,3 a fondo, de 6 a 14,5 km/h; L3 esprinta a 32.
+  El modo andar del teclado (Control, y su «sensibilidad», que es lo que cambia el mod 84 en un byte: base+0x6281F68 → +0xA0
+  → +0x1F) va de 5 a 13 km/h: no baja de 5, así que no se usa (decidido con el usuario). Ese modo, si se queda activado,
+  limita a Sam a 6: hay que quitarlo. Sin leer aún: aguante, vehículos. Necesita el PlayStation PC SDK Runtime instalado.
 - **On the Beach** (`DS2.exe`): sin Denuvo y con cargador de ASI. Código publicado en `gutzufuss1477/DS2-Mods` (versión
   1.10.89.0), pero la posición de Sam no aparece ahí. Hay tablas de Cheat Engine con coordenadas y velocidad en FearLess.
   El mod 84 de Nexus pone la velocidad de andar de 1 a 100, así que el juego admite velocidades intermedias.

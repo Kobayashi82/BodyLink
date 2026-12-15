@@ -78,6 +78,9 @@ pub struct Config {
     /// velocidad que toca. Si no, solo dos marchas: `stick_walk` o a fondo.
     #[serde(skip)]
     pub analog: bool,
+    /// Con `analog`: cuánto inclinar el stick para cada velocidad del personaje (km/h), medido en su juego.
+    #[serde(skip)]
+    pub stick_map: &'static [(f64, f64)],
 }
 
 /// Qué botón del mando real hace cada cosa, y qué botón del virtual es esprintar en el juego.
@@ -101,7 +104,7 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 6.0, max_speed: 8.0, max_incline: 15.0, slope: true, rest: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, camera: true, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), buttons: Buttons::default(), gears: KCD2, analog: false }
+        Self { run: 6.0, max_speed: 8.0, max_incline: 15.0, slope: true, rest: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, camera: true, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), buttons: Buttons::default(), gears: KCD2, analog: false, stick_map: &[] }
     }
 }
 
@@ -124,12 +127,17 @@ const RDR2: [f64; 4] = [2.0, 7.4, 14.5, 24.4];
 const DS: [f64; 4] = [5.3, 6.0, 13.0, 22.7];
 /// Lo que hay que inclinar el stick en Death Stranding para cada velocidad de Sam (km/h), medido.
 const DS_STICK: [(f64, f64); 6] = [(5.3, 0.3), (5.8, 0.4), (8.5, 0.6), (10.0, 0.75), (12.0, 0.9), (13.0, 1.0)];
+/// Death Stranding 2, medido igual (2026-12-15): por debajo de 0,3 se para; 0,3 → 6, 0,4 → 7,2, 0,55 → 8,5, 0,75 → 11,5 y a
+/// fondo 14,5; L3 (una pulsación) esprinta a 32. El modo andar del teclado (y el mod 84) no baja de 5: no se usa.
+const DS2: [f64; 4] = [6.0, 6.5, 14.5, 32.0];
+const DS2_STICK: [(f64, f64); 5] = [(6.0, 0.3), (7.2, 0.4), (8.5, 0.55), (11.5, 0.75), (14.5, 1.0)];
 
 /// Las de cada juego; para los demás, las de Kingdom Come.
 pub fn gears(game: &str) -> [f64; 4] {
     match game {
         "rdr2" => RDR2,
-        "ds" | "ds2" => DS,
+        "ds" => DS,
+        "ds2" => DS2,
         _ => KCD2,
     }
 }
@@ -153,9 +161,9 @@ impl Config {
     /// borde no cambia de marcha a cada momento.
     pub fn stick(&self, speed: f64, trotting: bool) -> f64 {
         if self.analog {
-            let v = self.character(speed);
-            let i = DS_STICK.iter().position(|p| p.0 >= v).unwrap_or(DS_STICK.len() - 1).max(1);
-            let ((v0, s0), (v1, s1)) = (DS_STICK[i - 1], DS_STICK[i]);
+            let (v, m) = (self.character(speed), if self.stick_map.len() >= 2 { self.stick_map } else { &DS_STICK[..] });
+            let i = m.iter().position(|p| p.0 >= v).unwrap_or(m.len() - 1).max(1);
+            let ((v0, s0), (v1, s1)) = (m[i - 1], m[i]);
             return (s0 + (s1 - s0) * ((v - v0) / (v1 - v0))).clamp(self.stick_walk, 1.0);
         }
         if speed >= self.trot_at - if trotting { 0.3 } else { 0.0 } { 1.0 } else { self.stick_walk }
@@ -170,7 +178,7 @@ impl Config {
         if game == "rdr2" {
             return Tuning { trot_at: self.trot_at, sprint_at: self.sprint_at, stick_walk: 1.0, sprint: "A".into(), sprint_style: "tap".into() };
         }
-        // Death Stranding, medido: el stick progresivo desde 0,3, y L3 una pulsación para esprintar. El 2, sin medir.
+        // Death Stranding (los dos), medido: el stick progresivo desde 0,3, y L3 una pulsación para esprintar.
         if game == "ds" || game == "ds2" {
             return Tuning { trot_at: self.trot_at, sprint_at: self.sprint_at, stick_walk: 0.3, sprint: "L3".into(), sprint_style: "toggle".into() };
         }
@@ -188,6 +196,11 @@ impl Config {
             (c.trot_at, c.sprint_at, c.stick_walk) = (t.trot_at, t.sprint_at, t.stick_walk);
             (c.buttons.sprint, c.buttons.sprint_style) = (t.sprint, t.sprint_style);
             (c.gears, c.analog) = (gears(g), matches!(g, "ds" | "ds2"));
+            c.stick_map = match g {
+                "ds" => &DS_STICK,
+                "ds2" => &DS2_STICK,
+                _ => &[],
+            };
         }
         c
     }
