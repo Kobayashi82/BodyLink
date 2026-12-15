@@ -44,6 +44,8 @@ const LEAD: f64 = 1.5;
 const EVERY: i64 = 2500;
 /// El combate tiene que llevar acabado este rato para volver al modo cinta.
 const CALM: i64 = 1500;
+/// Entre dos cambios de inclinación, al menos esto: el motor que la mueve es lento.
+const TILT: i64 = 4000;
 /// Para dejar de esprintar hay que bajar esto del umbral: en el borde, no parpadea.
 const HYST: f64 = 0.3;
 /// En la cuenta atrás, una vibración cada tanto.
@@ -120,6 +122,9 @@ pub struct Motor {
     /// La última velocidad mandada, y cuándo.
     #[serde(skip)]
     sent: (f64, i64),
+    /// La inclinación pedida por la cuesta del juego, y cuándo.
+    #[serde(skip)]
+    tilt: Option<(f64, i64)>,
     #[serde(skip)]
     trotting: bool,
     /// Desde cuándo se empuja el stick, y hacia dónde: el primer empujón es un escalón entero.
@@ -144,7 +149,7 @@ impl Motor {
         Self {
             mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, fleeing: false, sprinting: false, real: 0.0,
             prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, forward_since: None, button_since: None, busy_at: i64::MIN / 2, wait_release: false,
-            cruise: MIN, sent: (0.0, 0), trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
+            cruise: MIN, sent: (0.0, 0), tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
     }
 
@@ -308,6 +313,7 @@ impl Motor {
             self.moving = true;
             self.wait_release = false;
             self.stand();
+            self.tilt = None;
             self.settle = (belt.speed, now);
             self.real = belt.speed;
             self.sent = (tenth(belt.speed.max(MIN)), now);
@@ -333,7 +339,7 @@ impl Motor {
         self.real = if self.real < belt.speed { (self.real + c.belt_rate * dt).min(belt.speed) } else { (self.real - c.brake_rate * dt).max(belt.speed) };
 
         if self.free {
-            self.speed_order(&mut out, now, c, &belt, false, pressed & pause != 0);
+            self.speed_order(&mut out, now, c, &belt, game, false, pressed & pause != 0);
             self.sprint(&mut out, now, c, sprint, false);
             // El sprint y el salto a correr son del juego aquí: el mando, tal cual.
             out.pad.buttons = real.buttons & !pause;
@@ -388,7 +394,7 @@ impl Motor {
             self.target = self.target.min(c.max_speed);
             self.set(&mut out, now, c, self.target, belt.incline);
         }
-        self.speed_order(&mut out, now, c, &belt, forward.abs() > DEAD && !self.wait_release, now_please);
+        self.speed_order(&mut out, now, c, &belt, game, forward.abs() > DEAD && !self.wait_release, now_please);
 
         let braking = self.standing && self.real > MIN + 0.2;
         if self.standing && !braking {
@@ -412,16 +418,30 @@ impl Motor {
         out
     }
 
+    /// La inclinación que toca, si hay que cambiarla: la cuesta del juego, hasta el máximo; en combate y demás, llano.
+    fn tilt_to(&self, now: i64, c: &Config, belt: &Belt, game: Option<Game>) -> Option<f64> {
+        let g = game.filter(|_| c.slope)?;
+        let (is, at) = self.tilt.unwrap_or((belt.incline, i64::MIN / 2));
+        let to = if self.free { 0.0 } else { g.slope.clamp(0.0, c.max_incline) };
+        // Casi un punto de diferencia: en el borde entre dos, no va y viene.
+        ((to - is).abs() >= 0.8 && now - at >= TILT).then(|| to.round())
+    }
+
     /// Manda la velocidad pedida si ha cambiado, dejando hablar a la cinta entre una orden y otra. `pushing`:
     /// el stick sigue empujando, y conviene juntar el cambio. `urgent`: ya mismo.
-    fn speed_order(&mut self, out: &mut Output, now: i64, c: &Config, belt: &Belt, pushing: bool, urgent: bool) {
+    fn speed_order(&mut self, out: &mut Output, now: i64, c: &Config, belt: &Belt, game: Option<Game>, pushing: bool, urgent: bool) {
+        let tilt = self.tilt_to(now, c, belt, game);
         let to = tenth(self.target.min(c.max_speed));
         let end = to <= MIN || to >= tenth(c.max_speed);
-        if to == self.sent.0 || (pushing && !end && !urgent && (to - self.sent.0).abs() < JUMP) {
+        if (to == self.sent.0 && tilt.is_none()) || (pushing && !end && !urgent && (to - self.sent.0).abs() < JUMP) {
             return;
         }
         if urgent || belt.at > self.sent.1 || now - self.sent.1 >= EVERY {
-            self.set(out, now, c, self.target, belt.incline);
+            if let Some(v) = tilt {
+                self.tilt = Some((v, now));
+            }
+            let incline = if c.slope && game.is_some() { self.tilt.map_or(belt.incline, |t| t.0) } else { belt.incline };
+            self.set(out, now, c, self.target, incline);
         }
     }
 
@@ -508,8 +528,8 @@ mod tests {
     fn pad(buttons: u32, ly: f64) -> Option<Pad> {
         Some(Pad { buttons, ly: axis(ly), ..Pad::default() })
     }
-    const COMBAT: Option<Game> = Some(Game { combat: true, dialog: false, mounted: false, speed: 0.0, height: 0.0, at: 0 });
-    const DIALOG: Option<Game> = Some(Game { combat: false, dialog: true, mounted: false, speed: 0.0, height: 0.0, at: 0 });
+    const COMBAT: Option<Game> = Some(Game { combat: true, dialog: false, mounted: false, speed: 0.0, height: 0.0, slope: 0.0, at: 0 });
+    const DIALOG: Option<Game> = Some(Game { combat: false, dialog: true, mounted: false, speed: 0.0, height: 0.0, slope: 0.0, at: 0 });
 
     /// El motor y la cinta simulada juntos, como en el programa. La simulada calla tras cada orden, como la de verdad.
     struct Rig {
@@ -729,6 +749,27 @@ mod tests {
         let c = Config::default();
         assert_eq!((c.stick(0.8, false), c.stick(5.4, false), c.stick(5.5, false)), (0.55, 0.55, 1.0));
         assert_eq!((c.stick(5.3, true), c.stick(5.1, true)), (1.0, 0.55));
+    }
+
+    #[test]
+    fn the_belt_tilts_with_the_hills() {
+        let mut r = Rig::at(4.0);
+        let before = r.hold(10, 0, 0.0).1.speed;
+        let hill = |slope: f64| Some(Game { slope, ..Game::default() });
+        r.game = hill(4.2);
+        let (_, b) = r.hold(15_000, 0, 0.0);
+        assert_eq!((b.incline, b.speed), (4.0, before), "y sin tocar la velocidad");
+        let n = r.orders.len();
+        r.game = hill(4.6);
+        r.hold(10_000, 0, 0.0);
+        assert_eq!(r.orders.len(), n, "por medio punto no se mueve");
+        r.game = hill(30.0);
+        let (_, b) = r.hold(20_000, 0, 0.0);
+        assert_eq!(b.incline, r.c.max_incline);
+        r.game = hill(-12.0);
+        let (_, b) = r.hold(30_000, 0, 0.0);
+        assert_eq!(b.incline, 0.0, "cuesta abajo, llano");
+        assert!(!r.stopped());
     }
 
     #[test]

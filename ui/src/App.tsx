@@ -69,7 +69,7 @@ function Resumen({ e, ir }: { e: Estado; ir: (v: Vista) => void }) {
 /** Lo que cuenta el mod del juego. */
 function Juego({ e }: { e: Estado }) {
   const g = e.vivo.game;
-  return <Luz ok={g ? true : null} titulo="El juego">{!g ? "No cuenta nada: está cerrado, en un menú, o sin el mod." : `${g.dialog ? "En un diálogo" : g.combat ? "En combate" : g.mounted ? "A caballo" : "Andando por ahí"}, a ${num(g.speed)} km/h.${e.motor.fleeing ? " Sigues corriendo: toca el botón de parar para pelear." : ""}`}</Luz>;
+  return <Luz ok={g ? true : null} titulo="El juego">{!g ? "No cuenta nada: está cerrado, en un menú, o sin el mod." : `${g.dialog ? "En un diálogo" : g.combat ? "En combate" : g.mounted ? "A caballo" : "Andando por ahí"}, a ${num(g.speed)} km/h, con una cuesta del ${num(g.slope, 0)} %.${e.motor.fleeing ? " Sigues corriendo: toca el botón de parar para pelear." : ""}`}</Luz>;
 }
 
 /** Los dos mandos en directo y la cinta, de verdad o simulada. */
@@ -169,6 +169,10 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
           {num1("run", "Correr", 0.1, "km/h", "A la que salta al pulsar el stick.")}
           {num1("sprintAt", "Esprintar desde", 0.1, "km/h", "El juego esprinta cuando la cinta, de verdad, pasa de aquí.")}
           {num1("maxSpeed", "Velocidad máxima", 0.1, "km/h", "Nunca más rápido, se pida lo que se pida. Si va más rápida, se baja.")}
+          <div className="ajuste">
+            <div><h3>Inclinarse con las cuestas del juego</h3><p className="soft">Cuesta arriba, la cinta se inclina lo mismo que el terreno, hasta el máximo. Cuesta abajo, llana. Hace falta el mod.</p></div>
+            <button className={`go b ${c.slope ? "si" : ""}`} role="switch" aria-checked={c.slope} onClick={() => guarda({ ...c, slope: !c.slope })}>{c.slope ? "Sí" : "No"}</button>
+          </div>
           {num1("maxIncline", "Inclinación máxima", 1, "%", "Si la cinta pasa de aquí, se baja.", 0)}
           {num1("trotAt", "Trotar desde", 0.1, "km/h", "Por debajo, el personaje anda; desde aquí, trota.")}
           {num1("stickWalk", "Stick al andar", 0.05, "", "Lo que se inclina (de 0 a 1) para que el personaje ande. En Kingdom Come II, entre 0,35 y 0,7.", 2)}

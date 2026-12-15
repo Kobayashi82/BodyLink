@@ -261,7 +261,8 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
   - Cada cuarto de segundo escribe en `kcd.log` la posición del personaje y si está en combate, en diálogo o a caballo
     (`[BodyLink] pos x y z c= d= m=`). BodyLink lee el final del log.
   - **La cuesta**: de cuánto sube la altura frente a lo que avanza en horizontal, suavizado sobre unos metros. Cuesta
-    arriba, la cinta se inclina (hasta el máximo de BodyLink); cuesta abajo, a cero, porque la cinta no baja.
+    arriba, la cinta se inclina (hasta el máximo de BodyLink); cuesta abajo, a cero, porque la cinta no baja. Hecho: mira
+    los últimos 10 metros, y cambia como mucho cada 4 segundos y de punto en punto.
   - **Los modos solos**: en combate o diálogo, pausa (cinta parada); a caballo, manda la bici.
   - Funciones del juego que usa (de la lista de ScriptBind de KCD2): `Script.SetTimerForFunction`, `System.LogAlways`, `GetPos`,
     `soul:IsInCombatDanger()`, `human:IsInDialog()`, `human:IsMounted()`. Al cargar partida se pierden los

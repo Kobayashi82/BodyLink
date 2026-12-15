@@ -6,7 +6,7 @@ export const invoke = <T = unknown>(cmd: string, args?: Record<string, unknown>)
 export type Pad = { buttons: number; lt: number; rt: number; lx: number; ly: number; rx: number; ry: number };
 export type Fase = "idle" | "countdown" | "running" | "stopping" | "paused" | "fault";
 export type Belt = { phase: Fase; speed: number; incline: number; meters: number; seconds: number; at: number };
-export type Game = { combat: boolean; dialog: boolean; mounted: boolean; speed: number; height: number; at: number };
+export type Game = { combat: boolean; dialog: boolean; mounted: boolean; speed: number; height: number; slope: number; at: number };
 export type Estado = {
   vivo: { real: Pad | null; fuente: string | null; virtualPad: Pad; virtualSlot: number | null; virtualError: string | null; belt: Belt | null; nota: string | null; ordenes: string[]; game: Game | null };
   enlace: { kfitness: boolean; cinta: boolean; guiada: boolean; belt: Belt | null; error: string | null };
@@ -15,7 +15,7 @@ export type Estado = {
 };
 export type Oculto = { instalado: boolean; activo: boolean; permitido: boolean; mando: boolean };
 export type Config = {
-  run: number; maxSpeed: number; maxIncline: number; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number;
+  run: number; maxSpeed: number; maxIncline: number; slope: boolean; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number;
   buttons: { run: string; pause: string; dpadSpeed: boolean; sprint: string; sprintStyle: "hold" | "toggle" };
 };
 
