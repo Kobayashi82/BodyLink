@@ -122,6 +122,11 @@ pub struct Motor {
     /// La última velocidad mandada, y cuándo.
     #[serde(skip)]
     sent: (f64, i64),
+    /// La cinta ya ha marcado la última velocidad pedida, o la última inclinación.
+    #[serde(skip)]
+    confirmed: bool,
+    #[serde(skip)]
+    tilt_confirmed: bool,
     /// La inclinación pedida por la cuesta del juego, y cuándo.
     #[serde(skip)]
     tilt: Option<(f64, i64)>,
@@ -149,7 +154,7 @@ impl Motor {
         Self {
             mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, fleeing: false, sprinting: false, real: 0.0,
             prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, forward_since: None, button_since: None, busy_at: i64::MIN / 2, wait_release: false,
-            cruise: MIN, sent: (0.0, 0), tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
+            cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
     }
 
@@ -169,6 +174,7 @@ impl Motor {
     fn set(&mut self, out: &mut Output, now: i64, c: &Config, speed: f64, incline: f64) {
         let speed = tenth(speed.clamp(MIN, c.max_speed));
         self.sent = (speed, now);
+        self.confirmed = false;
         let o = Order::Set { speed, incline: incline.clamp(0.0, c.max_incline).round() };
         self.order(out, now, o);
     }
@@ -313,7 +319,7 @@ impl Motor {
             self.moving = true;
             self.wait_release = false;
             self.stand();
-            self.tilt = None;
+            (self.tilt, self.tilt_confirmed) = (None, false);
             self.settle = (belt.speed, now);
             self.real = belt.speed;
             self.sent = (tenth(belt.speed.max(MIN)), now);
@@ -324,18 +330,29 @@ impl Motor {
             }
         }
 
-        // Si alguien cambia la velocidad con los botones de la cinta, esa es la nueva. Antes de mirar el mando: si no,
+        // Los botones de la propia cinta. Cuando ya marca lo que se le pidió, si luego marca otra cosa es que la han cambiado
+        // ahí: esa es la velocidad. (A veces manda un cero suelto: eso no cuenta.) Antes de mirar el mando: si no,
         // desharía lo que se acaba de pedir.
         if (belt.speed - self.settle.0).abs() > 0.05 {
             self.settle = (belt.speed, now);
         }
-        let quiet = self.last_order.is_none_or(|(t, _)| now - t > QUIET);
-        if quiet && !self.free && now - self.settle.1 > SETTLED && (belt.speed - self.sent.0).abs() > 0.25 {
-            self.target = belt.speed.clamp(MIN, c.max_speed);
-            self.standing = self.target <= MIN;
-            self.sent = (tenth(self.target), now);
+        if belt.at > self.sent.1 {
+            let other = (belt.speed - self.sent.0).abs() > 0.05;
+            // Si nunca llega a marcar lo pedido, se espera a que lleve un rato quieta en otra velocidad.
+            let settled = now - self.sent.1 > QUIET && now - self.settle.1 > SETTLED;
+            if !other {
+                self.confirmed = true;
+            } else if (self.confirmed || settled) && belt.speed >= MIN - 0.05 {
+                self.target = belt.speed.clamp(MIN, c.max_speed);
+                self.standing = self.target <= MIN;
+                self.real = belt.speed;
+                self.sent.0 = tenth(belt.speed);
+                self.confirmed = true;
+            }
+            if self.tilt.is_some_and(|t| (belt.incline - t.0).abs() < 0.5) {
+                self.tilt_confirmed = true;
+            }
         }
-
         self.real = if self.real < belt.speed { (self.real + c.belt_rate * dt).min(belt.speed) } else { (self.real - c.brake_rate * dt).max(belt.speed) };
 
         if self.free {
@@ -422,9 +439,11 @@ impl Motor {
     fn tilt_to(&self, now: i64, c: &Config, belt: &Belt, game: Option<Game>) -> Option<f64> {
         let g = game.filter(|_| c.slope)?;
         let (is, at) = self.tilt.unwrap_or((belt.incline, i64::MIN / 2));
-        let to = if self.free { 0.0 } else { g.slope.clamp(0.0, c.max_incline) };
+        let to = if self.free { 0.0 } else { (g.slope * c.slope_part).clamp(0.0, c.max_incline) };
+        // Con los botones de la cinta no se cambia: manda el juego, y se vuelve a pedir.
+        let moved = self.tilt_confirmed && (belt.incline - is).abs() >= 0.5;
         // Casi un punto de diferencia: en el borde entre dos, no va y viene.
-        ((to - is).abs() >= 0.8 && now - at >= TILT).then(|| to.round())
+        ((moved || (to - is).abs() >= 0.8) && now - at >= TILT).then(|| to.round())
     }
 
     /// Manda la velocidad pedida si ha cambiado, dejando hablar a la cinta entre una orden y otra. `pushing`:
@@ -438,7 +457,7 @@ impl Motor {
         }
         if urgent || belt.at > self.sent.1 || now - self.sent.1 >= EVERY {
             if let Some(v) = tilt {
-                self.tilt = Some((v, now));
+                (self.tilt, self.tilt_confirmed) = (Some((v, now)), false);
             }
             let incline = if c.slope && game.is_some() { self.tilt.map_or(belt.incline, |t| t.0) } else { belt.incline };
             self.set(out, now, c, self.target, incline);
@@ -755,7 +774,8 @@ mod tests {
     fn the_belt_tilts_with_the_hills() {
         let mut r = Rig::at(4.0);
         let before = r.hold(10, 0, 0.0).1.speed;
-        let hill = |slope: f64| Some(Game { slope, ..Game::default() });
+        r.c.slope_part = 0.5;
+        let hill = |slope: f64| Some(Game { slope: slope * 2.0, ..Game::default() });
         r.game = hill(4.2);
         let (_, b) = r.hold(15_000, 0, 0.0);
         assert_eq!((b.incline, b.speed), (4.0, before), "y sin tocar la velocidad");
@@ -763,6 +783,10 @@ mod tests {
         r.game = hill(4.6);
         r.hold(10_000, 0, 0.0);
         assert_eq!(r.orders.len(), n, "por medio punto no se mueve");
+        // Con los botones de la cinta: vuelve la del juego.
+        r.s.order(Order::Set { speed: before, incline: 9.0 }, r.t);
+        let (_, b) = r.hold(30_000, 0, 0.0);
+        assert_eq!((b.incline, b.speed), (5.0, before));
         r.game = hill(30.0);
         let (_, b) = r.hold(20_000, 0, 0.0);
         assert_eq!(b.incline, r.c.max_incline);
@@ -855,6 +879,13 @@ mod tests {
         let (o, _) = r.hold(12_000, 0, 0.0);
         assert!(r.orders.is_empty(), "no se le lleva la contraria");
         assert!(r.m.target == 3.2 && o.pad.ly > 0);
+        // Y aunque se acabe de acelerar con el stick: lo de la cinta no se pierde.
+        r.hold(120, 0, 1.0);
+        r.hold(3000, 0, 0.0);
+        r.s.order(Order::Set { speed: 5.2, incline: 0.0 }, r.t);
+        let n = r.orders.len();
+        r.hold(8000, 0, 0.0);
+        assert_eq!((r.m.target, r.orders.len()), (5.2, n));
     }
 
     #[test]

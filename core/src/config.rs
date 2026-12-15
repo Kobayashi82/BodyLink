@@ -13,6 +13,8 @@ pub struct Config {
     pub max_incline: f64,
     /// La cinta se inclina con las cuestas del juego (solo hacia arriba: no baja de cero).
     pub slope: bool,
+    /// Qué parte de la cuesta del juego (0 a 1): las suyas son muy empinadas, a menudo del 8 al 24 %.
+    pub slope_part: f64,
     /// Desde esta velocidad real, el juego esprinta.
     pub sprint_at: f64,
     /// Desde esta velocidad de la cinta, el personaje trota; por debajo, anda.
@@ -49,7 +51,7 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 7.5, max_speed: 8.0, max_incline: 6.0, slope: true, sprint_at: 7.0, trot_at: 5.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 1.0, brake_rate: 0.5, buttons: Buttons::default() }
+        Self { run: 7.5, max_speed: 8.0, max_incline: 6.0, slope: true, slope_part: 0.33, sprint_at: 7.0, trot_at: 5.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.5, buttons: Buttons::default() }
     }
 }
 
@@ -78,6 +80,7 @@ impl Config {
         self.stick_walk = ok(self.stick_walk, 0.1, 1.0, d.stick_walk);
         self.step = ok(self.step, 0.1, 2.0, d.step);
         self.throttle = ok(self.throttle, 0.2, 3.0, d.throttle);
+        self.slope_part = ok(self.slope_part, 0.05, 1.0, d.slope_part);
         self.brake_rate = ok(self.brake_rate, 0.05, 5.0, d.brake_rate);
         self.belt_rate = ok(self.belt_rate, 0.05, 5.0, d.belt_rate);
         self

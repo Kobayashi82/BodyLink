@@ -15,7 +15,7 @@ export type Estado = {
 };
 export type Oculto = { instalado: boolean; activo: boolean; permitido: boolean; mando: boolean };
 export type Config = {
-  run: number; maxSpeed: number; maxIncline: number; slope: boolean; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number;
+  run: number; maxSpeed: number; maxIncline: number; slope: boolean; slopePart: number; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number;
   buttons: { run: string; pause: string; dpadSpeed: boolean; sprint: string; sprintStyle: "hold" | "toggle" };
 };
 

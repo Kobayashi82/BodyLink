@@ -124,7 +124,8 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
   a que conteste antes de mandar otra, y los cambios con el stick van a saltos de 0,5 km/h.
 - **Los botones de la propia cinta** también valen: la velocidad que pongan pasa a ser la pedida.
 - **La regla**: el personaje va con la cinta, al acelerar y al frenar. La cinta marca la velocidad pedida al instante, así
-  que la de verdad se calcula: acelera 1 km/h por segundo y frena 0,5 (medido con sus botones; se ajusta en Cinta).
+  que la de verdad se calcula: acelera 0,8 km/h por segundo (medido por el usuario: del mínimo a 5 en 5 segundos) y frena 0,5 (al pararla con su
+  botón); se ajusta en Cinta.
 - **Seguridad**: si se pierde K-Fitness o la cinta deja de mandar datos 4 segundos, stick a cero y se pide parar.
 
 ### Conexión con K-Fitness
@@ -262,7 +263,8 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
     (`[BodyLink] pos x y z c= d= m=`). BodyLink lee el final del log.
   - **La cuesta**: de cuánto sube la altura frente a lo que avanza en horizontal, suavizado sobre unos metros. Cuesta
     arriba, la cinta se inclina (hasta el máximo de BodyLink); cuesta abajo, a cero, porque la cinta no baja. Hecho: mira
-    los últimos 10 metros, y cambia como mucho cada 4 segundos y de punto en punto.
+    los últimos 10 metros, y cambia como mucho cada 4 segundos y de punto en punto. Se inclina un tercio de lo del juego
+    (ajustable), porque sus cuestas son del 8 al 24 % a menudo. Lo que se cambie en la cinta se deshace: manda el juego.
   - **Los modos solos**: en combate o diálogo, pausa (cinta parada); a caballo, manda la bici.
   - Funciones del juego que usa (de la lista de ScriptBind de KCD2): `Script.SetTimerForFunction`, `System.LogAlways`, `GetPos`,
     `soul:IsInCombatDanger()`, `human:IsInDialog()`, `human:IsMounted()`. Al cargar partida se pierden los
