@@ -21,6 +21,7 @@ use bodylink_core::{Belt, Order, Phase, config::{Config, GAMES}, game::Game, mot
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 use tokio::sync::mpsc::UnboundedSender;
 
 /// Milisegundos desde que arrancó el programa: el reloj de todo.
@@ -31,6 +32,8 @@ pub fn ahora() -> i64 {
 
 /// Arrancar sin ventana: así lo abre Windows.
 const OCULTO: &str = "--oculto";
+/// De la ventana se recuerda dónde estaba, su tamaño y si estaba maximizada. Que se vea o no lo deciden los ajustes.
+const VENTANA: StateFlags = StateFlags::POSITION.union(StateFlags::SIZE).union(StateFlags::MAXIMIZED);
 /// Vueltas por segundo del bucle.
 const HZ: u64 = 100;
 /// Cuánto dura cada vibración del mando real, y lo que se espera hasta la siguiente.
@@ -265,10 +268,15 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             bandeja::muestra(app);
         }))
+        .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(VENTANA).build())
         // Con Windows, siempre escondido.
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![OCULTO])))
         // Cerrar la ventana la esconde, si no se ha pedido otra cosa: el juego se quedaría sin mando y la cinta, sin control.
         .on_window_event(|w, e| {
+            // Al dejar de usarla, además de al salir: si algo cerrara BodyLink de golpe, se perdería.
+            if matches!(e, tauri::WindowEvent::Focused(false) | tauri::WindowEvent::CloseRequested { .. }) {
+                let _ = w.app_handle().save_window_state(VENTANA);
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {
                 api.prevent_close();
                 let app = w.app_handle().clone();
