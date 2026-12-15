@@ -7,9 +7,19 @@
 //! delante; y en +0x70 su padre, que solo tiene subido a un vehículo. Su aguante: el componente de vida (entidad +0x54e0,
 //! comprobado por su tabla virtual, ejecutable+0x3d7cbb0), f32 en +0x110 de un máximo en +0x104.
 
-pub const EXE: &str = "ds.exe";
-pub const APP: &str = "1850570";
-pub const BUILD: &str = "13300582";
+/// Un juego que se lee de su memoria: su ejecutable, su número en Steam, la compilación para la que valen las
+/// direcciones, su registro y cómo se lee.
+pub struct Leido {
+    pub nombre: &'static str,
+    pub exe: &'static str,
+    pub app: &'static str,
+    pub build: &'static str,
+    pub log: &'static str,
+    pub lee: fn(&Proceso) -> Option<Sam>,
+}
+
+pub const DS1: Leido = Leido { nombre: "Death Stranding", exe: "ds.exe", app: "1850570", build: "13300582", log: "ds.log", lee };
+pub const DS2: Leido = Leido { nombre: "Death Stranding 2", exe: "DS2.exe", app: "3280350", build: "23923251", log: "ds2.log", lee: lee2 };
 
 const GESTOR: u64 = 0x7bc7568;
 const VIDA: u64 = 0x54e0;
@@ -27,7 +37,31 @@ pub struct Sam {
     pub aguante: Option<f64>,
 }
 
-pub fn lee(p: &Proceso) -> Option<Sam> {
+/// Death Stranding 2 (Steam 1.10.89.0, compilación 23923251), con las direcciones del mod «Sam Overhaul» de
+/// gutzufuss1477 (`construction_shelter.cpp`, `probeSpatial`): gestor en ejecutable+0x0623DF40 → filas (+0x40) → la primera →
+/// el jugador (+0x48), comprobado por su tabla virtual → la posición, 3 f64 en +0xE8 (z arriba). El giro, por analogía con
+/// el primero, 9 f32 justo detrás (+0x100); si no tiene sentido, se deja sin rumbo y la cuesta sale de por dónde va.
+fn lee2(p: &Proceso) -> Option<Sam> {
+    let gestor = p.puntero(p.base + 0x0623_DF40)?;
+    let filas = p.puntero(gestor + 0x40)?;
+    let fila = p.puntero(filas)?;
+    let j = p.puntero(fila + 0x48)?;
+    let tabla = p.lee::<u64>(j)?;
+    if tabla != p.base + 0x0323_3158 && tabla != p.base + 0x0323_3A68 {
+        return None;
+    }
+    let pos: [f64; 3] = p.lee(j + 0xe8)?;
+    if !pos.iter().all(|v| v.is_finite() && v.abs() < 1e6) {
+        return None;
+    }
+    let giro: [f32; 9] = p.lee(j + 0x100)?;
+    let fila1 = (giro[3] as f64, giro[4] as f64, giro[5] as f64);
+    let unidad = (fila1.0 * fila1.0 + fila1.1 * fila1.1 + fila1.2 * fila1.2 - 1.0).abs() < 0.05;
+    let rumbo = (unidad && fila1.0.abs() + fila1.1.abs() > 0.01).then(|| fila1.1.atan2(fila1.0).to_degrees());
+    Some(Sam { pos, rumbo, vehiculo: false, aguante: None })
+}
+
+fn lee(p: &Proceso) -> Option<Sam> {
     let gestor = p.puntero(p.base + GESTOR)?;
     let n: i32 = p.lee(gestor + 0x38)?;
     if !(1..=64).contains(&n) {

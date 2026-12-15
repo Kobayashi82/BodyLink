@@ -57,8 +57,10 @@ impl Juego {
         std::thread::spawn(move || otro.hilo());
         let otro = j.clone();
         std::thread::spawn(move || otro.red());
-        let otro = j.clone();
-        std::thread::spawn(move || otro.ds());
+        for d in [&crate::ds::DS1, &crate::ds::DS2] {
+            let otro = j.clone();
+            std::thread::spawn(move || otro.ds(d));
+        }
         j
     }
 
@@ -72,10 +74,10 @@ impl Juego {
         self.0.lock().unwrap().tope = kmh;
     }
 
-    /// Death Stranding: cuatro veces por segundo, de su memoria. Solo con la compilación para la que se conocen las
-    /// direcciones; lo que pasa queda en `%APPDATA%\com.kobayashi82.bodylink\ds.log`.
-    fn ds(&self) {
-        let manifiesto = format!(r"steamapps\appmanifest_{}.acf", crate::ds::APP);
+    /// Los Death Stranding: cuatro veces por segundo, de su memoria. Solo con la compilación para la que se conocen las
+    /// direcciones; lo que pasa queda en `%APPDATA%\com.kobayashi82.bodylink\ds.log` (y `ds2.log`).
+    fn ds(&self, d: &'static crate::ds::Leido) {
+        let manifiesto = format!(r"steamapps\appmanifest_{}.acf", d.app);
         let mut log: Option<std::fs::File>;
         let apunta = |log: &mut Option<std::fs::File>, s: &str| {
             use std::io::Write;
@@ -85,15 +87,15 @@ impl Juego {
         };
         loop {
             std::thread::sleep(Duration::from_secs(2));
-            let Some(p) = crate::memoria::Proceso::abre(crate::ds::EXE) else { continue };
-            log = std::env::var_os("APPDATA").and_then(|a| std::fs::File::create(PathBuf::from(a).join(r"com.kobayashi82.bodylink\ds.log")).ok());
+            let Some(p) = crate::memoria::Proceso::abre(d.exe) else { continue };
+            log = std::env::var_os("APPDATA").and_then(|a| std::fs::File::create(PathBuf::from(a).join(r"com.kobayashi82.bodylink").join(d.log)).ok());
             let build = en_steam(&manifiesto).and_then(|m| std::fs::read_to_string(m).ok()).and_then(|t| {
                 t.lines().find_map(|l| l.trim().strip_prefix("\"buildid\"").map(|v| v.trim().trim_matches('"').to_string()))
             });
-            apunta(&mut log, &format!("Death Stranding abierto (pid {}, compilación {build:?})", p.pid));
-            if build.as_deref() != Some(crate::ds::BUILD) {
-                apunta(&mut log, &format!("no es la {}: no se lee", crate::ds::BUILD));
-                while crate::memoria::Proceso::abre(crate::ds::EXE).is_some_and(|o| o.pid == p.pid) {
+            apunta(&mut log, &format!("{} abierto (pid {}, compilación {build:?})", d.nombre, p.pid));
+            if build.as_deref() != Some(d.build) {
+                apunta(&mut log, &format!("no es la {}: no se lee", d.build));
+                while crate::memoria::Proceso::abre(d.exe).is_some_and(|o| o.pid == p.pid) {
                     std::thread::sleep(Duration::from_secs(5));
                 }
                 continue;
@@ -102,7 +104,7 @@ impl Juego {
             let mut fallos = 0;
             while fallos < 40 {
                 std::thread::sleep(Duration::from_millis(250));
-                let Some(s) = crate::ds::lee(&p) else {
+                let Some(s) = (d.lee)(&p) else {
                     // En el menú o cargando no hay jugador; cerrado, ya no se lee nada.
                     fallos += p.lee::<u8>(p.base).is_none() as i32 * 10;
                     continue;
