@@ -81,12 +81,24 @@ pub async fn vigila(handle: AppHandle, mut ordenes: UnboundedReceiver<Order>) {
             handle.state::<App>().enlace.lock().unwrap().kfitness = true;
             let (r, mut w) = s.into_split();
             let mut lineas = BufReader::new(r).lines();
+            // K-Fitness apunta aparte lo andado jugando: se le dice al conectar y cuando cambia.
+            let mut jugando = false;
+            let mut mira = tokio::time::interval(Duration::from_secs(1));
             loop {
                 tokio::select! {
                     l = lineas.next_line() => match l {
                         Ok(Some(l)) => lee(&handle, &l),
                         _ => break,
                     },
+                    _ = mira.tick() => {
+                        let j = handle.state::<App>().juego.jugando();
+                        if j != jugando {
+                            jugando = j;
+                            if w.write_all(format!("{{\"cmd\":\"playing\",\"on\":{j}}}\n").as_bytes()).await.is_err() {
+                                break;
+                            }
+                        }
+                    }
                     o = ordenes.recv() => {
                         let Some(o) = o else { return };
                         let Ok(texto) = serde_json::to_string(&o) else { continue };

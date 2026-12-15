@@ -142,8 +142,8 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
   velocidad, inclinación, metros, segundos, unas dos veces por segundo). BodyLink pide `start`, `set` (velocidad o inclinación) y
   `stop`. **Los límites (velocidades máximas, inclinación)
   los pone BodyLink**: K-Fitness solo recorta a lo que da la cinta.
-- Protocolo completo: `docs/enlace.md` del repo de K-Fitness. Lo que se anda jugando cuenta en K-Fitness (plan, ruta e
-  historial).
+- Protocolo completo: `docs/enlace.md` del repo de K-Fitness. BodyLink avisa de cuándo se está jugando (`playing`): lo
+  andado cuenta en K-Fitness en el plan, las calorías y el historial, y en la ruta solo si se marca en sus Ajustes → Cinta.
 - Las cámaras: la app de los móviles manda los puntos a K-Fitness, que los reparte por el mismo enlace (`pose`, `steps`).
 
 ### Modos
