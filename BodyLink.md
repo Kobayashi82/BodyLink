@@ -336,7 +336,8 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
 - **On the Beach, hecho (2026-12-15) igual que el primero, sin mod:** BodyLink lee a Sam de la memoria (`ds::DS2`, solo la
   compilación 23923251 / 1.10.89.0; registro `ds2.log`) con las direcciones del mod «Sam Overhaul» de gutzufuss1477
   (gestor en ejecutable+0x0623DF40 → +0x40 → [0] → +0x48, comprobado por su tabla virtual; posición en +0xE8, giro en +0x100).
-  Medido con exoesqueleto puesto: el stick se para por debajo de 0,3; de 0,3 a fondo, de 6 a 14,5 km/h; L3 esprinta a 32.
+  Medido con y sin exoesqueleto (andando y trotando, igual): el stick se para por debajo de 0,3; de 0,3 a fondo, de 6 a
+  14,5 km/h; L3 esprinta a 21 sin exoesqueleto y a 32 con él (el sprint no se corrige: es todo o nada).
   El modo andar del teclado (Control, y su «sensibilidad», que es lo que cambia el mod 84 en un byte: base+0x6281F68 → +0xA0
   → +0x1F) va de 5 a 13 km/h: no baja de 5, así que no se usa (decidido con el usuario). Ese modo, si se queda activado,
   limita a Sam a 6: hay que quitarlo. Sin leer aún: aguante, vehículos. Necesita el PlayStation PC SDK Runtime instalado.

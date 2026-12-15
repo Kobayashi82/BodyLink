@@ -127,9 +127,10 @@ const RDR2: [f64; 4] = [2.0, 7.4, 14.5, 24.4];
 const DS: [f64; 4] = [5.3, 6.0, 13.0, 22.7];
 /// Lo que hay que inclinar el stick en Death Stranding para cada velocidad de Sam (km/h), medido.
 const DS_STICK: [(f64, f64); 6] = [(5.3, 0.3), (5.8, 0.4), (8.5, 0.6), (10.0, 0.75), (12.0, 0.9), (13.0, 1.0)];
-/// Death Stranding 2, medido igual (2026-12-15): por debajo de 0,3 se para; 0,3 → 6, 0,4 → 7,2, 0,55 → 8,5, 0,75 → 11,5 y a
-/// fondo 14,5; L3 (una pulsación) esprinta a 32. El modo andar del teclado (y el mod 84) no baja de 5: no se usa.
-const DS2: [f64; 4] = [6.0, 6.5, 14.5, 32.0];
+/// Death Stranding 2, medido igual (2026-12-15), con y sin exoesqueleto (andando y trotando, lo mismo): por debajo de 0,3 se
+/// para; 0,3 → 6, 0,4 → 7,2, 0,55 → 8,5, 0,75 → 11,5 y a fondo 14,5. L3 (una pulsación) esprinta a 21 sin exoesqueleto y a 32
+/// con él. El modo andar del teclado (y el mod 84) no baja de 5: no se usa.
+const DS2: [f64; 4] = [6.0, 6.5, 14.5, 21.0];
 const DS2_STICK: [(f64, f64); 5] = [(6.0, 0.3), (7.2, 0.4), (8.5, 0.55), (11.5, 0.75), (14.5, 1.0)];
 
 /// Las de cada juego; para los demás, las de Kingdom Come.
