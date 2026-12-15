@@ -30,6 +30,8 @@ const PULSE: i64 = 120;
 const TAP_EVERY: i64 = 240;
 /// Con un stick progresivo, cuánto se corrige por cada km/h de más o de menos y segundo.
 const STICK_FIX: f64 = 0.02;
+/// Con el sprint de interruptor, cuánto se espera (ms) a que el juego haga caso antes de volver a pulsar.
+const SPRINT_SYNC: i64 = 2500;
 /// Hasta aquí, el stick está suelto: la palma apoyada no cambia la velocidad.
 const DEAD: f64 = 0.25;
 /// Un empujón así de fuerte ya es un toque: cambia un escalón al momento. Mantenido, después de `RAMP`, sigue cambiando.
@@ -199,6 +201,11 @@ pub struct Motor {
     /// Y los dos gatillos apretados (en Death Stranding, agarrar las correas).
     #[serde(skip)]
     pub test_grip: bool,
+    /// A cuánto va el personaje, si el juego lo dice; y desde cuándo no esprinta cuando debería (o al revés).
+    #[serde(skip)]
+    game_speed: Option<f64>,
+    #[serde(skip)]
+    sprint_off_since: Option<i64>,
     /// Desde cuándo se empuja el stick, y hacia dónde: el primer empujón es un escalón entero.
     #[serde(skip)]
     push: Option<(i64, bool)>,
@@ -221,7 +228,7 @@ impl Motor {
         Self {
             mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, locked: false, jumped: false, recovered: (0.0, 0), ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
             prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, trot_held: false, forward_since: None, button_since: None, back_since: None, seen: None, seen_was: None, busy_at: i64::MIN / 2, wait_release: false,
-            cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, stick_fix: 0.0, test_stick: None, test_grip: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
+            cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, stick_fix: 0.0, test_stick: None, test_grip: false, game_speed: None, sprint_off_since: None, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
     }
 
@@ -318,6 +325,7 @@ impl Motor {
     /// Una vuelta. `real`: el mando real, si hay. `belt`: lo último de la cinta, si hay enlace. `game`: lo último del juego,
     /// si lo cuenta.
     pub fn step(&mut self, now: i64, real: Option<Pad>, belt: Option<Belt>, game: Option<Game>, c: &Config) -> Output {
+        self.game_speed = game.map(|g| g.speed);
         let real = real.unwrap_or_default();
         let pressed = real.buttons & !self.prev;
         self.prev = real.buttons;
@@ -699,6 +707,16 @@ impl Motor {
             out.rumble = out.rumble.max(on as u8);
             self.pulse_until = now + PULSE;
         }
+        // Con un interruptor (Death Stranding), el juego también lo apaga solo: si frena, gira o pisa mal. Se mira a cuánto
+        // va: si no esprinta cuando toca, o sigue cuando ya no, otra pulsación. Con calma: arrancar a esprintar lleva un rato.
+        if c.analog && c.buttons.sprint_style == "toggle" && let Some(v) = self.game_speed {
+            let fast = v > c.gears[2] + 2.0;
+            if fast == self.sprinting || now < self.pulse_until + SPRINT_SYNC {
+                self.sprint_off_since = None;
+            } else if now - *self.sprint_off_since.get_or_insert(now) >= SPRINT_SYNC {
+                (self.pulse_until, self.sprint_off_since) = (now + PULSE, None);
+            }
+        }
         let pressed = match c.buttons.sprint_style.as_str() {
             "toggle" => now < self.pulse_until,
             // Unas cuatro pulsaciones por segundo.
@@ -1028,6 +1046,26 @@ mod tests {
         let (before, _) = r.hold(10, 0, 0.0);
         let (after, _) = r.hold(5000, 0, 0.0);
         assert!(after.pad.ly > before.pad.ly, "{} {}", before.pad.ly, after.pad.ly);
+    }
+
+    #[test]
+    fn a_toggled_sprint_that_the_game_dropped_is_asked_again() {
+        let mut r = Rig::at(5.0);
+        r.c = Config { sprint_at: 4.5, trot_at: 2.5, ..Config::default() }.for_game(Some("ds"));
+        let presses = |r: &mut Rig, ms: i64, v: f64| {
+            r.game = Some(Game { speed: v, ..Game::default() });
+            let (mut n, mut was) = (0, false);
+            for _ in 0..ms / 10 {
+                let on = r.hold(10, 0, 0.0).0.pad.buttons & b::L3 != 0;
+                n += (on && !was) as u32;
+                was = on;
+            }
+            n
+        };
+        assert!(r.m.sprinting);
+        assert_eq!(presses(&mut r, 3000, 20.0), 0, "esprintando, nada");
+        assert_eq!(presses(&mut r, 6000, 12.0), 1, "el juego lo ha quitado: otra");
+        assert_eq!(presses(&mut r, 4000, 20.0), 0, "y vuelve");
     }
 
     #[test]
