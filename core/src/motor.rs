@@ -193,6 +193,12 @@ pub struct Motor {
     /// Con un stick progresivo, lo que se le suma para que el personaje vaya a lo que toca: aprendido de su velocidad.
     #[serde(skip)]
     stick_fix: f64,
+    /// Para medir un juego (solo con la cinta simulada): el stick, fijo a esto mientras se anda.
+    #[serde(skip)]
+    pub test_stick: Option<f64>,
+    /// Y los dos gatillos apretados (en Death Stranding, agarrar las correas).
+    #[serde(skip)]
+    pub test_grip: bool,
     /// Desde cuándo se empuja el stick, y hacia dónde: el primer empujón es un escalón entero.
     #[serde(skip)]
     push: Option<(i64, bool)>,
@@ -215,7 +221,7 @@ impl Motor {
         Self {
             mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, locked: false, jumped: false, recovered: (0.0, 0), ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
             prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, trot_held: false, forward_since: None, button_since: None, back_since: None, seen: None, seen_was: None, busy_at: i64::MIN / 2, wait_release: false,
-            cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, stick_fix: 0.0, push: None, last_step: 0, next_tick: None, stopped_stale: false,
+            cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, stick_fix: 0.0, test_stick: None, test_grip: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
     }
 
@@ -581,6 +587,12 @@ impl Motor {
             }
             stick = (stick + self.stick_fix).clamp(c.stick_walk, 1.0);
         }
+        if let Some(t) = self.test_stick {
+            stick = t;
+            if self.test_grip {
+                (out.pad.lt, out.pad.rt) = (255, 255);
+            }
+        }
         self.trotting = stick > c.stick_walk;
         out.pad.ly = axis(stick);
         out.character = Some(c.character(self.real));
@@ -704,6 +716,8 @@ impl Motor {
         if self.moving || self.sprinting {
             self.moving = false;
             self.mode = Mode::Walk;
+            // Lo aprendido vale para esta vez: con otra carga u otro sitio, se vuelve a empezar.
+            self.stick_fix = 0.0;
             self.stand();
             self.sprint(out, now, c, sprint, false);
         }
@@ -1004,11 +1018,13 @@ mod tests {
         let mut c = Config::default().for_game(Some("ds"));
         c.trot_at = 3.0;
         assert!(c.analog && c.stick_walk == 0.3);
-        assert_eq!((c.stick(0.8, false), (c.stick(1.9, false) * 100.0).round(), c.stick(3.0, false), c.stick(5.0, false)), (0.3, 65.0, 1.0, 1.0));
+        c.sprint_at = 6.0;
+        let s = |v: f64| (c.stick(v, false) * 100.0).round();
+        assert_eq!((s(0.8), s(3.0), s(4.5), s(6.0), s(7.0)), (30.0, 41.0, 70.0, 100.0, 100.0), "andando, a su paso; trotando, sube");
         let mut r = Rig::at(1.9);
         r.c = c;
         // Va más despacio de lo que toca (una cuesta): se inclina más.
-        r.game = Some(Game { speed: 6.0, ..Game::default() });
+        r.game = Some(Game { speed: 4.0, ..Game::default() });
         let (before, _) = r.hold(10, 0, 0.0);
         let (after, _) = r.hold(5000, 0, 0.0);
         assert!(after.pad.ly > before.pad.ly, "{} {}", before.pad.ly, after.pad.ly);

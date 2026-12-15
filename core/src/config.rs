@@ -74,8 +74,8 @@ pub struct Config {
     /// Las marchas del personaje del juego abierto: no se guarda, la pone `for_game`.
     #[serde(skip)]
     pub gears: [f64; 4],
-    /// El juego abierto anda más o menos rápido según lo que se incline el stick (Death Stranding): desde `stick_walk` al
-    /// mínimo de la cinta hasta a fondo al trotar. Si no, solo dos marchas: `stick_walk` o a fondo.
+    /// El juego abierto anda más o menos rápido según lo que se incline el stick (Death Stranding): se inclina lo que da la
+    /// velocidad que toca. Si no, solo dos marchas: `stick_walk` o a fondo.
     #[serde(skip)]
     pub analog: bool,
 }
@@ -118,10 +118,12 @@ const KCD2: [f64; 4] = [2.0, 6.6, 12.0, 22.0];
 /// mantenido corre (14,5) y pulsándolo seguido esprinta (24,4).
 const RDR2: [f64; 4] = [2.0, 7.4, 14.5, 24.4];
 
-/// Death Stranding, medido con la cinta simulada (2026-12-15): con el stick por debajo de 0,25 Sam se para; desde 0,3 anda
-/// a 6 km/h y sube poco a poco hasta 13 a fondo. Más rápido solo esprintando (L3, una pulsación): 22,7. No hay marcha
-/// intermedia, así que trotando sigue a 13.
-const DS: [f64; 4] = [6.0, 13.0, 13.0, 22.7];
+/// Death Stranding, medido con la cinta simulada (2026-12-15): por debajo de 0,27 Sam se para; de 0,27 a 0,35 anda a su
+/// paso, 5,3 km/h, y no hay otro más lento (agarrado a las correas tampoco); a fondo, 13. Esprintando (L3, una pulsación),
+/// 22,7. Decisión del usuario: andando en la cinta, Sam a su paso (5,3 a 6); trotando, sube hasta 13.
+const DS: [f64; 4] = [5.3, 6.0, 13.0, 22.7];
+/// Lo que hay que inclinar el stick en Death Stranding para cada velocidad de Sam (km/h), medido.
+const DS_STICK: [(f64, f64); 6] = [(5.3, 0.3), (5.8, 0.4), (8.5, 0.6), (10.0, 0.75), (12.0, 0.9), (13.0, 1.0)];
 
 /// Las de cada juego; para los demás, las de Kingdom Come.
 pub fn gears(game: &str) -> [f64; 4] {
@@ -151,7 +153,10 @@ impl Config {
     /// borde no cambia de marcha a cada momento.
     pub fn stick(&self, speed: f64, trotting: bool) -> f64 {
         if self.analog {
-            return self.stick_walk + (1.0 - self.stick_walk) * ((speed - 0.8) / (self.trot_at - 0.8)).clamp(0.0, 1.0);
+            let v = self.character(speed);
+            let i = DS_STICK.iter().position(|p| p.0 >= v).unwrap_or(DS_STICK.len() - 1).max(1);
+            let ((v0, s0), (v1, s1)) = (DS_STICK[i - 1], DS_STICK[i]);
+            return (s0 + (s1 - s0) * ((v - v0) / (v1 - v0))).clamp(self.stick_walk, 1.0);
         }
         if speed >= self.trot_at - if trotting { 0.3 } else { 0.0 } { 1.0 } else { self.stick_walk }
     }

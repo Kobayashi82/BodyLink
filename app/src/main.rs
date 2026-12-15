@@ -302,6 +302,18 @@ fn pausa(app: tauri::State<App>, on: bool) {
 fn simula(app: tauri::State<App>, on: bool) {
     let rate = app.config.lock().unwrap().belt_rate;
     *app.sim.lock().unwrap() = on.then(|| Sim::new(rate, ahora()));
+    if !on {
+        app.motor.lock().unwrap().test_stick = None;
+    }
+}
+
+/// Para medir a cuánto va el personaje con cada inclinación del stick: solo con la cinta simulada.
+#[tauri::command]
+fn fija_stick(app: tauri::State<App>, valor: Option<f64>, gatillos: Option<bool>) {
+    let simulada = app.sim.lock().unwrap().is_some();
+    let mut m = app.motor.lock().unwrap();
+    m.test_stick = valor.filter(|v| simulada && (0.0..=1.0).contains(v));
+    m.test_grip = gatillos.unwrap_or(false) && m.test_stick.is_some();
 }
 
 /// Los botones de la cinta simulada, como los de la de verdad.
@@ -363,7 +375,7 @@ fn main() {
             std::thread::spawn(move || bucle(h));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, sesion, sesion_nueva, panel::panel, panel::pantallas, panel::mueve_panel, juegos, con_windows, pon_con_windows, pausa, simula, boton_sim, hidhide::oculto])
+        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, sesion, sesion_nueva, panel::panel, panel::pantallas, panel::mueve_panel, juegos, con_windows, pon_con_windows, pausa, simula, fija_stick, boton_sim, hidhide::oculto])
         .run(tauri::generate_context!())
         .expect("no se ha podido abrir BodyLink");
 }

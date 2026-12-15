@@ -325,9 +325,11 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
 - **Hecho (2026-12-15), como los otros dos, pero sin mod:** BodyLink lee de la memoria del juego dónde está Sam, hacia dónde
   mira y si va en un vehículo (`app/src/ds.rs`, solo con la compilación 13300582; registro en
   `%APPDATA%\com.kobayashi82.bodylink\ds.log`). Con eso, la cuesta y su velocidad. No hay forma segura de frenarle, pero su
-  stick es progresivo (medido con la cinta simulada): por debajo de 0,25 se para, desde 0,3 anda a 6 km/h y sube hasta 13 a
-  fondo; L3 (una pulsación) esprinta a 22,7. BodyLink inclina el stick según la cinta (de 0,3 al mínimo a fondo al
-  trotar) y lo corrige mirando a cuánto va Sam. Sin marcha intermedia: trotando sigue a 13. También lee su aguante (como
+  stick es progresivo (medido con la cinta simulada): por debajo de 0,27 se para; de 0,27 a 0,35 anda a su paso, 5,3 km/h,
+  y no hay otro más lento (agarrado a las correas tampoco); a fondo, 13; L3 (una pulsación) esprinta a 22,7. Decisión del
+  usuario, para pasear con Sam: andando en la cinta, Sam a su paso (5,3 a 6 km/h); trotando, sube hasta 13; desde la
+  velocidad de esprintar, esprinta. BodyLink inclina el stick para eso y lo corrige mirando a cuánto va Sam (lo aprendido se
+  borra al parar la cinta). El juego no hace caso al mando sin el foco: en las pruebas, ponerlo delante antes. También lee su aguante (como
   en los otros: agotado esprintando, la cinta baja a trotar). Sin leer aún: carga, escenas y combate. Se le podría hacer un
   mod de verdad (meter código en el juego, como openstrand), pero nadie ha encontrado cómo cambiar la velocidad de Sam: con el
   stick basta (decidido el 15-12-2026).
