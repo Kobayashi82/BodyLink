@@ -265,6 +265,7 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
     arriba, la cinta se inclina (hasta el máximo de BodyLink); cuesta abajo, a cero, porque la cinta no baja. Hecho: mira
     los últimos 10 metros, y cambia como mucho cada 4 segundos y de punto en punto. Se inclina un tercio de lo del juego
     (ajustable), porque sus cuestas son del 8 al 24 % a menudo. Lo que se cambie en la cinta se deshace: manda el juego.
+    También en combate, en diálogos y a caballo.
   - **Los modos solos**: en combate o diálogo, pausa (cinta parada); a caballo, manda la bici.
   - Funciones del juego que usa (de la lista de ScriptBind de KCD2): `Script.SetTimerForFunction`, `System.LogAlways`, `GetPos`,
     `soul:IsInCombatDanger()`, `human:IsInDialog()`, `human:IsMounted()`. Al cargar partida se pierden los

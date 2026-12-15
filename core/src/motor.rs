@@ -435,11 +435,12 @@ impl Motor {
         out
     }
 
-    /// La inclinación que toca, si hay que cambiarla: la cuesta del juego, hasta el máximo; en combate y demás, llano.
+    /// La inclinación que toca, si hay que cambiarla: la cuesta del juego, hasta el máximo. También en combate, en un diálogo o a
+    /// caballo: el terreno es el mismo.
     fn tilt_to(&self, now: i64, c: &Config, belt: &Belt, game: Option<Game>) -> Option<f64> {
         let g = game.filter(|_| c.slope)?;
         let (is, at) = self.tilt.unwrap_or((belt.incline, i64::MIN / 2));
-        let to = if self.free { 0.0 } else { (g.slope * c.slope_part).clamp(0.0, c.max_incline) };
+        let to = (g.slope * c.slope_part).clamp(0.0, c.max_incline);
         // Con los botones de la cinta no se cambia: manda el juego, y se vuelve a pedir.
         let moved = self.tilt_confirmed && (belt.incline - is).abs() >= 0.5;
         // Casi un punto de diferencia: en el borde entre dos, no va y viene.
@@ -790,6 +791,9 @@ mod tests {
         r.game = hill(30.0);
         let (_, b) = r.hold(20_000, 0, 0.0);
         assert_eq!(b.incline, r.c.max_incline);
+        r.game = hill(4.0).map(|g| Game { combat: true, ..g });
+        let (_, b) = r.hold(30_000, 0, 0.0);
+        assert_eq!((b.incline, b.speed), (4.0, MIN), "en combate, al mínimo pero con la cuesta");
         r.game = hill(-12.0);
         let (_, b) = r.hold(30_000, 0, 0.0);
         assert_eq!(b.incline, 0.0, "cuesta abajo, llano");
