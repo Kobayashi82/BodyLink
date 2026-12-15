@@ -19,6 +19,7 @@ use std::{
 use bodylink_core::{Belt, Order, Phase, config::Config, game::Game, motor::Motor, pad::Pad, sim::Sim};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
+use tauri_plugin_autostart::ManagerExt;
 use tokio::sync::mpsc::UnboundedSender;
 
 /// Milisegundos desde que arrancó el programa: el reloj de todo.
@@ -27,6 +28,8 @@ pub fn ahora() -> i64 {
     INICIO.elapsed().as_millis() as i64
 }
 
+/// Arrancar sin ventana: así lo abre Windows.
+const OCULTO: &str = "--oculto";
 /// Vueltas por segundo del bucle.
 const HZ: u64 = 100;
 /// Cuánto dura cada vibración del mando real, y lo que se espera hasta la siguiente.
@@ -77,6 +80,7 @@ fn bucle(handle: AppHandle) {
     let mut virt = mandos::Virtual::conecta();
     let stadia = stadia::Stadia::arranca();
     let mut cara = bandeja::Cara::Parado;
+    let mut jugando = false;
     let mut vibra_hasta = 0;
     // Las que faltan por empezar, y desde cuándo puede la siguiente.
     let (mut faltan, mut siguiente) = (0u8, 0i64);
@@ -104,6 +108,12 @@ fn bucle(handle: AppHandle) {
         let game = app.juego.ultimo();
         let out = app.motor.lock().unwrap().step(now, real.map(|r| r.1), belt, game, &c);
         app.juego.pon_tope(out.character);
+        if app.juego.jugando() != jugando {
+            jugando = !jugando;
+            if jugando && c.hide_in_game {
+                bandeja::esconde(&handle);
+            }
+        }
         let ahora_cara = match belt.map(|b| b.phase) {
             _ if app.motor.lock().unwrap().hands => bandeja::Cara::ManosLibres,
             Some(Phase::Running | Phase::Countdown | Phase::Stopping) => bandeja::Cara::Andando,
@@ -196,6 +206,18 @@ fn guarda_config(app: tauri::State<App>, config: Config) -> Result<Config, Strin
 }
 
 #[tauri::command]
+fn con_windows(app: AppHandle) -> Result<bool, String> {
+    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn pon_con_windows(app: AppHandle, on: bool) -> Result<bool, String> {
+    let a = app.autolaunch();
+    if on { a.enable() } else { a.disable() }.map_err(|e| e.to_string())?;
+    con_windows(app)
+}
+
+#[tauri::command]
 fn pausa(app: tauri::State<App>, on: bool) {
     app.motor.lock().unwrap().set_paused(on);
 }
@@ -223,16 +245,24 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             bandeja::muestra(app);
         }))
-        // Cerrar la ventana la esconde: el juego se quedaría sin mando y la cinta, sin control.
+        // Con Windows, siempre escondido.
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![OCULTO])))
+        // Cerrar la ventana la esconde, si no se ha pedido otra cosa: el juego se quedaría sin mando y la cinta, sin control.
         .on_window_event(|w, e| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {
                 api.prevent_close();
-                let _ = w.hide();
+                let app = w.app_handle().clone();
+                if app.state::<App>().config.lock().unwrap().close_hides {
+                    let _ = w.hide();
+                } else {
+                    std::thread::spawn(move || bandeja::sal(&app));
+                }
             }
         })
         .setup(|app| {
             let ruta = app.path().app_config_dir()?.join("config.json");
             let config = std::fs::read_to_string(&ruta).ok().and_then(|t| serde_json::from_str::<Config>(&t).ok()).unwrap_or_default().fixed();
+            let escondido = config.start_hidden;
             let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
             app.manage(App {
                 motor: Mutex::new(Motor::new()), config: Mutex::new(config), ruta, enlace: Default::default(), vivo: Default::default(),
@@ -240,11 +270,14 @@ fn main() {
             });
             tauri::async_runtime::spawn(enlace::vigila(app.handle().clone(), rx));
             bandeja::crea(app)?;
+            if !escondido && !std::env::args().any(|a| a == OCULTO) {
+                bandeja::muestra(app.handle());
+            }
             let h = app.handle().clone();
             std::thread::spawn(move || bucle(h));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, pausa, simula, boton_sim, hidhide::oculto])
+        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, con_windows, pon_con_windows, pausa, simula, boton_sim, hidhide::oculto])
         .run(tauri::generate_context!())
         .expect("no se ha podido abrir BodyLink");
 }

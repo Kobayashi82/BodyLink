@@ -32,6 +32,12 @@ pub struct Config {
     pub brake_rate: f64,
     /// Pitar al entrar en manos libres y al salir: el mando de Stadia por Bluetooth no vibra.
     pub beep: bool,
+    /// Empezar sin ventana, junto al reloj.
+    pub start_hidden: bool,
+    /// Cerrar la ventana la esconde; si no, sale (y para la cinta).
+    pub close_hides: bool,
+    /// Esconder la ventana cuando el juego empieza a contar.
+    pub hide_in_game: bool,
     pub buttons: Buttons,
 }
 
@@ -55,7 +61,7 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, buttons: Buttons::default() }
+        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, buttons: Buttons::default() }
     }
 }
 

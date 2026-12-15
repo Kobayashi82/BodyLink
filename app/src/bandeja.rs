@@ -64,6 +64,12 @@ fn icono(base: &Image, cara: Cara) -> Image<'static> {
     Image::new_owned(px, w, h)
 }
 
+pub fn esconde(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.hide();
+    }
+}
+
 pub fn muestra(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
@@ -111,7 +117,7 @@ pub fn pon(app: &AppHandle, cara: Cara) {
 }
 
 /// Para la cinta y sale cuando se ve que frena. Si no hace caso, no sale: enseña la ventana.
-fn sal(handle: &AppHandle) {
+pub fn sal(handle: &AppHandle) {
     let app = handle.state::<App>();
     let anda = || {
         let e = app.enlace.lock().unwrap();

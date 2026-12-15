@@ -3,8 +3,8 @@ import { Elegir } from "./Combo";
 import Mando from "./Mando";
 import { type Config, type Estado, FASES, invoke, NOMBRES, num, type Oculto, useEstado } from "./api";
 
-type Vista = "estado" | "probar" | "mando" | "cinta";
-const VISTAS: [Vista, string][] = [["estado", "Estado"], ["probar", "Probar"], ["mando", "Mando"], ["cinta", "Cinta"]];
+type Vista = "estado" | "probar" | "mando" | "cinta" | "ajustes";
+const VISTAS: [Vista, string][] = [["estado", "Estado"], ["probar", "Probar"], ["mando", "Mando"], ["cinta", "Cinta"], ["ajustes", "Ajustes"]];
 
 export default function App() {
   const [vista, setVista] = useState<Vista>("estado");
@@ -121,10 +121,31 @@ function Probar({ e }: { e: Estado }) {
   );
 }
 
+function Interruptor({ nombre, texto, on, cambia }: { nombre: string; texto: string; on: boolean; cambia: () => void }) {
+  return (
+    <div className="ajuste">
+      <div><h3>{nombre}</h3><p className="soft">{texto}</p></div>
+      <button className={`go b ${on ? "si" : ""}`} role="switch" aria-checked={on} aria-label={nombre} onClick={cambia}>{on ? "Sí" : "No"}</button>
+    </div>
+  );
+}
+
+function ConWindows() {
+  const [on, setOn] = useState<boolean>();
+  const [msg, setMsg] = useState("");
+  useEffect(() => void invoke<boolean>("con_windows").then(setOn, (x) => setMsg(String(x))), []);
+  return (
+    <>
+      <Interruptor nombre="Iniciar con Windows" texto="Escondido junto al reloj. Ojo: mientras BodyLink está abierto hay un mando virtual conectado, y otros juegos lo verán." on={!!on} cambia={() => invoke<boolean>("pon_con_windows", { on: !on }).then(setOn, (x) => setMsg(String(x)))} />
+      {msg && <p className="error">{msg}</p>}
+    </>
+  );
+}
+
 const BOTONES = NOMBRES.map((n) => ({ valor: n, texto: n }));
 
 /** Los botones y los límites de la cinta, que pone BodyLink (K-Fitness solo recorta a lo que da la cinta). */
-function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
+function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
   const [c, setC] = useState<Config>();
   const [msg, setMsg] = useState("");
   useEffect(() => void invoke<Config>("config").then(setC), []);
@@ -148,6 +169,9 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
       </span>
     </div>
   );
+  const sino = (k: "startHidden" | "closeHides" | "hideInGame" | "beep", nombre: string, texto: string) => (
+    <Interruptor key={k} nombre={nombre} texto={texto} on={c[k]} cambia={() => guarda({ ...c, [k]: !c[k] })} />
+  );
   const btn = (k: "run" | "pause" | "hands" | "sprint", nombre: string, texto: string) => (
     <div className="ajuste" key={k}>
       <div><h3>{nombre}</h3><p className="soft">{texto}</p></div>
@@ -156,8 +180,16 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
   );
   return (
     <>
-      <h1>{vista === "mando" ? "Mando" : "Cinta"}</h1>
-      {vista === "mando" ? (
+      <h1>{vista === "mando" ? "Mando" : vista === "cinta" ? "Cinta" : "Ajustes"}</h1>
+      {vista === "ajustes" ? (
+        <div className="ajustes">
+          {sino("startHidden", "Empezar escondido", "Al abrirlo, solo el icono junto al reloj, sin ventana.")}
+          {sino("closeHides", "Al cerrar la ventana, seguir junto al reloj", "Si no, se cierra del todo y el juego se queda sin mando. Al salir, siempre se para antes la cinta.")}
+          {sino("hideInGame", "Esconderse al empezar a jugar", "Cuando el mod empieza a contar lo que pasa en el juego.")}
+          <ConWindows />
+          {sino("beep", "Pitar con manos libres", "Agudo al entrar y grave al volver a la cinta.")}
+        </div>
+      ) : vista === "mando" ? (
         <div className="ajustes">
           {btn("run", "Saltar a correr", "Con la cinta en marcha, la pone a la velocidad de correr; otra vez, vuelve a la de antes. No llega al juego.")}
           {btn("pause", "Parar", "Un toque: el personaje se para y la cinta va al mínimo. Mantenido: la cinta se para y el mando pasa tal cual. No llega al juego.")}
@@ -170,10 +202,6 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
           <div className="ajuste">
             <div><h3>Cruceta arriba y abajo</h3><p className="soft">Con la cinta en marcha, sube o baja la velocidad a pasos. Mientras, no llegan al juego.</p></div>
             <button className={`go b ${c.buttons.dpadSpeed ? "si" : ""}`} role="switch" aria-checked={c.buttons.dpadSpeed} onClick={() => guarda({ ...c, buttons: { ...c.buttons, dpadSpeed: !c.buttons.dpadSpeed } })}>{c.buttons.dpadSpeed ? "Sí" : "No"}</button>
-          </div>
-          <div className="ajuste">
-            <div><h3>Pitar con manos libres</h3><p className="soft">Agudo al entrar y grave al volver a la cinta.</p></div>
-            <button className={`go b ${c.beep ? "si" : ""}`} role="switch" aria-checked={c.beep} onClick={() => guarda({ ...c, beep: !c.beep })}>{c.beep ? "Sí" : "No"}</button>
           </div>
           <p className="soft">El stick izquierdo es el acelerador: adelante arranca la cinta y sube la velocidad; atrás la baja y, al mínimo, el personaje se para. La cinta solo se para manteniendo el botón de parar. En combate, en un diálogo o a caballo, el mando pasa tal cual.</p>
         </div>
