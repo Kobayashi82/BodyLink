@@ -35,10 +35,11 @@ pub struct Belt {
     pub at: i64,
 }
 
-/// Lo que se le pide a la cinta. Arrancarla, nunca: la arranca quien está encima.
+/// Lo que se le pide a la cinta. Arrancarla, solo con un gesto claro de quien está encima (el stick adelante, mantenido).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 #[serde(tag = "cmd", rename_all = "lowercase")]
 pub enum Order {
+    Start,
     Set { speed: f64, incline: f64 },
     Stop,
 }

@@ -35,8 +35,11 @@ The program reads the sensors and the real gamepad, and creates a virtual Xbox c
 
 It needs Windows with [ViGEmBus](https://github.com/nefarius/ViGEmBus) (the virtual gamepad) and K-Fitness open for the
 treadmill. The **Probar** (test) tab shows both gamepads live and has a simulated treadmill to try it without a treadmill
-or a game. To play, [HidHide](https://github.com/nefarius/HidHide) will also be needed, so the game does not see the real
-gamepad.
+or a game. To play, [HidHide](https://github.com/nefarius/HidHide) is also needed, so the game does not see the real
+gamepad: hide it in HidHide's own program and allow `BodyLink.exe`. The **Estado** (status) tab tells you if it is right.
+
+The left stick is the throttle: hold it forward to start the treadmill; then forward speeds it up, and back slows it down
+until it stops.
 
 Build with `npm run tauri build` (Rust and Node); the executable ends up in `bin`.
 

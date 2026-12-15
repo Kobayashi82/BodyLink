@@ -35,7 +35,11 @@ El programa lee los sensores y el mando real, y crea un mando virtual de Xbox qu
 
 Hace falta Windows con [ViGEmBus](https://github.com/nefarius/ViGEmBus) (el mando virtual) y K-Fitness abierto para la
 cinta. En la pestaña **Probar** se ven los dos mandos en directo y hay una cinta simulada para probar sin cinta ni juego.
-Para jugar hará falta también [HidHide](https://github.com/nefarius/HidHide), para que el juego no vea el mando real.
+Para jugar hace falta también [HidHide](https://github.com/nefarius/HidHide), para que el juego no vea el mando real: se
+oculta el mando en su programa y se da permiso a `BodyLink.exe`. La pestaña **Estado** dice si está bien puesto.
+
+El stick izquierdo es el acelerador: adelante, mantenido, arranca la cinta; después sube la velocidad, y atrás la baja
+hasta pararla.
 
 Se compila con `npm run tauri build` (Rust y Node); el ejecutable queda en `bin`.
 

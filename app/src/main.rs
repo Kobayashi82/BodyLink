@@ -4,6 +4,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod enlace;
+mod hidhide;
 mod mandos;
 mod stadia;
 
@@ -26,8 +27,9 @@ pub fn ahora() -> i64 {
 
 /// Vueltas por segundo del bucle.
 const HZ: u64 = 100;
-/// Cuánto vibra el mando real al llegar a correr.
-const VIBRA: i64 = 250;
+/// Cuánto dura cada vibración del mando real, y lo que se espera hasta la siguiente.
+const VIBRA: i64 = 200;
+const ENTRE: i64 = 150;
 
 pub struct App {
     config: Mutex<Config>,
@@ -68,6 +70,8 @@ fn bucle(handle: AppHandle) {
     let mut virt = mandos::Virtual::conecta();
     let stadia = stadia::Stadia::arranca();
     let mut vibra_hasta = 0;
+    // Las que faltan por empezar, y desde cuándo puede la siguiente.
+    let (mut faltan, mut siguiente) = (0u8, 0i64);
     // Qué mando está vibrando: `None`, el de Stadia; `Some(n)`, el XInput n.
     let mut vibrando: Option<Option<u32>> = None;
     loop {
@@ -104,18 +108,20 @@ fn bucle(handle: AppHandle) {
         };
         for o in &out.orders {
             match app.sim.lock().unwrap().as_mut() {
-                Some(s) => s.order(*o),
+                Some(s) => s.order(*o, now),
                 None => {
                     let _ = app.ordenes.send(*o);
                 }
             }
         }
-        if out.rumble && let Some((slot, _)) = real {
+        faltan = faltan.max(out.rumble);
+        if faltan > 0 && now >= siguiente && let Some((slot, _)) = real {
             match slot {
                 Some(i) => mandos::vibra(i, 45000),
                 None => stadia.vibra(180),
             }
-            (vibra_hasta, vibrando) = (now + VIBRA, Some(slot));
+            faltan -= 1;
+            (vibra_hasta, siguiente, vibrando) = (now + VIBRA, now + VIBRA + ENTRE, Some(slot));
         }
         if let Some(slot) = vibrando.filter(|_| now >= vibra_hasta) {
             match slot {
@@ -136,6 +142,7 @@ fn bucle(handle: AppHandle) {
             for o in &out.orders {
                 v.ordenes.insert(0, match o {
                     Order::Set { speed, incline } => format!("{speed:.1} km/h, {incline:.0} %").replace('.', ","),
+                    Order::Start => "Arrancar".into(),
                     Order::Stop => "Parar".into(),
                 });
                 v.ordenes.truncate(8);
@@ -163,8 +170,6 @@ fn config(app: tauri::State<App>) -> Config {
 fn guarda_config(app: tauri::State<App>, config: Config) -> Result<Config, String> {
     let c = config.fixed();
     *app.config.lock().unwrap() = c.clone();
-    // La velocidad de andar de ahora vuelve a la de la configuración.
-    app.motor.lock().unwrap().walk = c.walk;
     guarda(&app)?;
     Ok(c)
 }
@@ -181,7 +186,7 @@ fn simula(app: tauri::State<App>, on: bool) {
     *app.sim.lock().unwrap() = on.then(|| Sim::new(rate, ahora()));
 }
 
-/// Los botones de la cinta simulada, como los de verdad: arrancar y parar los pulsa quien está encima.
+/// Los botones de la cinta simulada, como los de la de verdad.
 #[tauri::command]
 fn boton_sim(app: tauri::State<App>, cual: String) {
     if let Some(s) = app.sim.lock().unwrap().as_mut() {
@@ -218,7 +223,7 @@ fn main() {
             std::thread::spawn(move || bucle(h));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, pausa, simula, boton_sim, mide])
+        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, pausa, simula, boton_sim, mide, hidhide::oculto])
         .run(tauri::generate_context!())
         .expect("no se ha podido abrir BodyLink");
 }

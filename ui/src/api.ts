@@ -9,11 +9,12 @@ export type Belt = { phase: Fase; speed: number; incline: number; meters: number
 export type Estado = {
   vivo: { real: Pad | null; fuente: string | null; virtualPad: Pad; virtualSlot: number | null; virtualError: string | null; belt: Belt | null; nota: string | null; ordenes: string[] };
   enlace: { kfitness: boolean; cinta: boolean; guiada: boolean; belt: Belt | null; error: string | null };
-  motor: { mode: "walk" | "run"; paused: boolean; walk: number; sprinting: boolean; measuring: boolean };
+  motor: { mode: "walk" | "run"; paused: boolean; target: number; sprinting: boolean; measuring: boolean };
   sim: boolean;
 };
+export type Oculto = { instalado: boolean; activo: boolean; permitido: boolean; mando: boolean };
 export type Config = {
-  walk: number; run: number; maxSpeed: number; maxIncline: number; sprintAt: number; stickFull: number; stickMin: number; step: number; beltRate: number;
+  walk: number; run: number; maxSpeed: number; maxIncline: number; sprintAt: number; stickFull: number; stickMin: number; step: number; throttle: number; beltRate: number;
   buttons: { run: string; pause: string; dpadSpeed: boolean; sprint: string; sprintStyle: "hold" | "toggle" };
 };
 

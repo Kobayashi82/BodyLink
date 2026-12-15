@@ -6,7 +6,7 @@ use crate::{Belt, Order, Phase};
 /// La cuenta atrás de la MERACH antes de moverse.
 const COUNTDOWN: i64 = 3000;
 /// A la que sale al arrancar.
-const FIRST: f64 = 1.0;
+const FIRST: f64 = 0.8;
 
 #[derive(Debug, Clone)]
 pub struct Sim {
@@ -28,7 +28,7 @@ impl Sim {
         Self { phase: Phase::Idle, speed: 0.0, target: 0.0, incline: 0.0, target_incline: 0.0, meters: 0.0, ms: 0, since: now, last: now, rate }
     }
 
-    /// Como el botón de arranque de la cinta: lo pulsa quien está encima, nunca el programa.
+    /// Como el botón de arranque de la cinta, o la orden de arrancar.
     pub fn start(&mut self, now: i64) {
         if self.phase == Phase::Idle || self.phase == Phase::Paused {
             (self.phase, self.since) = (Phase::Countdown, now);
@@ -42,8 +42,9 @@ impl Sim {
         }
     }
 
-    pub fn order(&mut self, o: Order) {
+    pub fn order(&mut self, o: Order, now: i64) {
         match o {
+            Order::Start => self.start(now),
             Order::Set { speed, incline } if self.phase == Phase::Running => {
                 self.target = speed.clamp(0.8, 12.0);
                 self.target_incline = incline.clamp(0.0, 15.0);
@@ -95,15 +96,15 @@ mod tests {
     fn starts_after_the_countdown_and_takes_time() {
         let mut s = Sim::new(0.5, 0);
         assert_eq!(s.tick(1000).phase, Phase::Idle);
-        s.order(Order::Set { speed: 5.0, incline: 0.0 });
+        s.order(Order::Set { speed: 5.0, incline: 0.0 }, 0);
         s.start(1000);
         assert_eq!(s.tick(2000).phase, Phase::Countdown);
         let b = s.tick(4000);
-        assert_eq!((b.phase, b.speed), (Phase::Running, 1.0));
-        s.order(Order::Set { speed: 5.0, incline: 0.0 });
-        assert_eq!(s.tick(6000).speed, 2.0, "medio km/h por segundo");
+        assert_eq!((b.phase, b.speed), (Phase::Running, 0.8));
+        s.order(Order::Set { speed: 5.0, incline: 0.0 }, 0);
+        assert_eq!(s.tick(6000).speed, 1.8, "medio km/h por segundo");
         assert_eq!(s.tick(20000).speed, 5.0);
-        s.order(Order::Stop);
+        s.order(Order::Stop, 0);
         assert_eq!(s.tick(22000).phase, Phase::Stopping);
         let b = s.tick(30000);
         assert_eq!((b.phase, b.meters), (Phase::Idle, 0.0));

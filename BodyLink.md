@@ -96,40 +96,25 @@ Pantallas:
   un modo **sin cinta**, con una cinta simulada que tarda lo mismo que la de verdad, para probar desde la silla; y
   **Medir la cinta** (pasa de 3 a 6 km/h y apunta cuánto tarda).
 
-### Cambio decidido el 15-12-2026 (por hacer): el stick izquierdo, acelerador de la cinta
+### Andar y correr: el stick izquierdo es el acelerador de la cinta, y el juego la sigue
 
-Sustituye a lo de abajo donde choque:
+El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las piernas, no a la del stick.
 
-- **Adelante sube la velocidad y atrás la baja**, más deprisa cuanto más se empuja; al soltar, se queda. El juego sigue
-  recibiendo la velocidad real de la cinta, no el stick.
-- **BodyLink arranca la cinta**: con la cinta parada, mantener el stick adelante algo menos de un segundo la arranca
-  (no con la llave quitada; el mando vibra para avisar). El enlace de K-Fitness tendrá que aceptar `start`.
-- **Atrás hasta el mínimo, y seguir, la para.** Con la cinta parada, atrás pasa al juego: el personaje va hacia atrás.
-- **Correr**: pasar de la velocidad de correr hace esprintar solo; L3 queda como atajo a la de correr.
-- **La cuenta atrás de la cinta**: por comprobar si sale siempre al arrancar por FitShow (con el usuario delante y nadie
-  encima). Si no se puede quitar, se marca con vibraciones y el personaje anda cuando la cinta se mueve.
-
-### Andar y correr: el juego sigue a la cinta
-
-El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las piernas, no a la del botón.
-
-- **Arrancar**: de momento, siempre con el botón de la cinta (decidido el 15-12-2026). Al empezar a moverse, el personaje
-  anda. Más adelante se puede valorar que la arranque el stick, con cuenta atrás hablada y solo con la llave puesta.
-- **Andar**: el stick virtual se inclina en proporción a la velocidad real (por ejemplo, poco a 2 km/h y del todo a
-  5 km/h). Si la cámara no ve pasos, el stick vuelve a reposo.
-- **El stick izquierdo del mando real**, con la cinta en marcha, no hace falta tenerlo empujado: andar lo marca la cinta.
-  Empujarlo hacia delante con la cinta parada recuerda que hay que arrancarla. Tirar hacia atrás con la cinta en marcha
-  la para. Lo lateral pasa siempre tal cual.
-- **Correr**: el botón de correr (en KCD, pulsar el stick) pide la velocidad de correr. Mientras la cinta acelera, el
-  personaje anda cada vez más rápido; el sprint del juego se activa cuando la velocidad real pasa el umbral (por ejemplo
-  7 km/h), y el mando vibra un momento para avisar. Otra pulsación vuelve a la de andar.
-- **Afinar el ritmo**: la cruceta arriba y abajo sube o baja la velocidad de andar de 0,5 en 0,5 km/h.
-- **Dejar de correr**: el sprint se suelta al momento y la cinta baja detrás.
-- **Parar** (botón o pausa): la cinta se para y el stick vuelve a cero al momento.
-- **La regla**: lo que acelera espera a la cinta; lo que frena va enseguida. Que el personaje se pare un poco antes no
-  molesta y es más seguro; que corra antes que las piernas, sí.
-- **Hacia atrás y colocarse**: con la cinta parada, el stick izquierdo del mando real pasa tal cual (dar un paso atrás,
-  ponerse de lado). La cinta no tiene marcha atrás.
+- **Arrancar**: con la cinta parada, mantener el stick adelante casi un segundo. No con la llave quitada (dos vibraciones)
+  ni en modo pausa. La cuenta atrás de la cinta sale siempre (unos 3 segundos; probado de cuatro formas el 15-12-2026):
+  el mando vibra cada segundo y otra vez al moverse. Tirar hacia atrás en la cuenta atrás la cancela. Sale a 0,8 km/h y
+  sube sola a la velocidad de andar.
+- **Acelerar y frenar**: adelante sube la velocidad y atrás la baja, más deprisa cuanto más se empuja; al soltar, se
+  queda. Lo pedido no se aleja más de 1 km/h de lo que marca la cinta, para que al soltar no siga cambiando sola.
+- **Parar**: atrás hasta el mínimo, y seguir medio segundo. De golpe, con la pausa.
+- **Hacia atrás y colocarse**: con la cinta parada, atrás y los lados pasan al juego; adelante, no: el personaje anda
+  cuando anda la cinta. Tras pararla con el stick hay que soltarlo antes de que vaya hacia atrás.
+- **Andar**: el stick virtual se inclina en proporción a la velocidad real. Si la cámara no ve pasos, volverá a reposo.
+- **Correr**: el juego esprinta solo cuando la cinta, de verdad, pasa de la velocidad de esprintar; el mando vibra. Al
+  pedir menos, el sprint se suelta al momento. Pulsar el stick (L3) salta a la velocidad de correr, y otra vez vuelve.
+- **La cruceta** arriba y abajo cambia la velocidad de 0,5 en 0,5 km/h.
+- **Los botones de la propia cinta** también valen: la velocidad que pongan pasa a ser la pedida.
+- **La regla**: lo que acelera espera a la cinta; lo que frena va enseguida.
 - **Seguridad**: si se pierde K-Fitness o la cinta deja de mandar datos 2 segundos, stick a cero y se pide parar.
 
 ### Conexión con K-Fitness
@@ -137,8 +122,8 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 - **K-Fitness tiene la única conexión** con la cinta (y, cuando los haya, con el ESP32 de la bici y las cámaras). BodyLink
   no se conecta a la cinta por Bluetooth: habla con K-Fitness.
 - Enlace local en `127.0.0.1:7111`, una línea de JSON por mensaje. K-Fitness manda `hello` y los datos de la cinta (fase,
-  velocidad, inclinación, metros, segundos, unas dos veces por segundo). BodyLink pide `set` (velocidad o inclinación) y
-  `stop`. **Arrancar, nunca**: la cinta la arranca quien está encima. **Los límites (velocidades máximas, inclinación)
+  velocidad, inclinación, metros, segundos, unas dos veces por segundo). BodyLink pide `start`, `set` (velocidad o inclinación) y
+  `stop`. **Los límites (velocidades máximas, inclinación)
   los pone BodyLink**: K-Fitness solo recorta a lo que da la cinta.
 - Protocolo completo: `docs/enlace.md` del repo de K-Fitness. Lo que se anda jugando cuenta en K-Fitness (plan, ruta e
   historial).

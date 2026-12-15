@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Config {
-    /// km/h al andar. Se ajusta con la cruceta o con los botones de la cinta.
+    /// km/h a los que se pone al arrancar.
     pub walk: f64,
     /// km/h al correr.
     pub run: f64,
@@ -19,8 +19,10 @@ pub struct Config {
     pub stick_full: f64,
     /// Lo mínimo que se inclina el stick con la cinta en marcha: por debajo, muchos juegos no se mueven.
     pub stick_min: f64,
-    /// Cuánto cambia la velocidad de andar cada pulsación de la cruceta.
+    /// Cuánto cambia la velocidad cada pulsación de la cruceta.
     pub step: f64,
+    /// Con el stick a fondo, cuánto cambia la velocidad pedida: km/h por segundo.
+    pub throttle: f64,
     /// Lo que tarda la cinta en cambiar de velocidad, en km/h por segundo. Se mide en Probar.
     pub belt_rate: f64,
     pub buttons: Buttons,
@@ -30,11 +32,11 @@ pub struct Config {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Buttons {
-    /// Pasar de andar a correr y al revés (con la cinta en marcha).
+    /// Atajo: a la velocidad de correr, y otra vez para volver a la de antes (con la cinta en marcha).
     pub run: String,
     /// Modo pausa: para la cinta y devuelve el mando tal cual.
     pub pause: String,
-    /// La cruceta arriba y abajo cambia la velocidad de andar.
+    /// La cruceta arriba y abajo cambia la velocidad.
     pub dpad_speed: bool,
     /// El botón de esprintar del juego.
     pub sprint: String,
@@ -44,7 +46,7 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { walk: 4.0, run: 7.5, max_speed: 8.0, max_incline: 6.0, sprint_at: 7.0, stick_full: 5.0, stick_min: 0.35, step: 0.5, belt_rate: 0.6, buttons: Buttons::default() }
+        Self { walk: 4.0, run: 7.5, max_speed: 8.0, max_incline: 6.0, sprint_at: 7.0, stick_full: 5.0, stick_min: 0.35, step: 0.5, throttle: 1.0, belt_rate: 0.6, buttons: Buttons::default() }
     }
 }
 
@@ -67,6 +69,7 @@ impl Config {
         self.stick_full = ok(self.stick_full, 1.0, 12.0, d.stick_full);
         self.stick_min = ok(self.stick_min, 0.0, 1.0, d.stick_min);
         self.step = ok(self.step, 0.1, 2.0, d.step);
+        self.throttle = ok(self.throttle, 0.2, 3.0, d.throttle);
         self.belt_rate = ok(self.belt_rate, 0.05, 5.0, d.belt_rate);
         self
     }
