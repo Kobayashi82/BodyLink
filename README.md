@@ -14,7 +14,7 @@ con una cinta de andar, una bici estática, cámaras y sensores.
 > **En desarrollo.** Ya hay programa: el mando virtual sigue a una cinta simulada y deja pasar el mando real. Falta
 > probarlo con la cinta de verdad y con un juego.
 
-Al andar en la cinta, el personaje anda; al pararse, se para. La cámara y los botones siguen en el mando, y el paisaje es el mundo del juego. El primer objetivo es **Kingdom Come: Deliverance**.
+Al andar en la cinta, el personaje anda; al pararse, se para. La cámara y los botones siguen en el mando, y el paisaje es el mundo del juego. El primer objetivo es **Kingdom Come: Deliverance II**.
 
 ## Qué hará
 
@@ -49,7 +49,7 @@ Se compila con `npm run tauri build` (Rust y Node); el ejecutable queda en `bin`
 
 - [x] Prueba de la cinta: leer la velocidad por Bluetooth y ver si acepta órdenes
 - [ ] Mando virtual con el avance según la cinta (hecho con la cinta simulada; falta la de verdad)
-- [ ] Kingdom Come: Deliverance, andando
+- [ ] Kingdom Come: Deliverance II, andando, con la cuesta del terreno en la cinta
 - [ ] Cámara lateral para detectar el paso
 - [ ] Mod para cambiar de modo automáticamente
 - [ ] Combate con el Wiimote y la cámara frontal

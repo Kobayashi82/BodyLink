@@ -2,7 +2,7 @@
 
 > Tu cuerpo como mando: andar, correr, cabalgar, pelear y cargar en videojuegos usando una cinta de correr, una bici estática, cámaras y sensores.
 
-Proyecto separado de **K-Fitness**. Primer objetivo: **Kingdom Come: Deliverance**. Después se amplía a otros juegos.
+Proyecto separado de **K-Fitness**. Primer objetivo: **Kingdom Come: Deliverance II** (decidido el 15-12-2026; antes era el primero). Después se amplía a otros juegos.
 
 ---
 
@@ -240,11 +240,24 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
 
 ## 6. Juegos
 
-### Kingdom Come: Deliverance (primer objetivo)
+### Kingdom Come: Deliverance II (primer objetivo)
 
 - Andar y correr con la cinta, combate con los brazos, caballo con la bici.
-- Admite mods → se puede leer el estado (combate, diálogo, montado) y automatizar los modos.
-- La inclinación de la cinta es difícil de sacar del terreno → fija o manual.
+- Instalado en `G:\Games\Steam\steamapps\common\KingdomComeDeliverance2`. Las partidas, en la nube de Steam
+  (`Steam\userdata\<cuenta>\1771300`); los ajustes y los controles, en `Saved Games\kingdomcome2\profiles`. Copia de todo
+  antes de empezar: `Saved Games\kingdomcome2 - copia antes de BodyLink 2026-12-15`.
+- **El mod de BodyLink** (`mods/kcd2/bodylink`; se empaqueta e instala con `python scripts/mod_kcd2.py --instalar`):
+  - Los mods Lua funcionan sin cargador: `Mods/<nombre>/mod.manifest` y `Data/<nombre>.pak` (un zip sin comprimir) con
+    el script en `Scripts/Startup/`.
+  - Cada cuarto de segundo escribe en `kcd.log` la posición del personaje y si está en combate, en diálogo o a caballo
+    (`[BodyLink] pos x y z c= d= m=`). BodyLink lee el final del log.
+  - **La cuesta**: de cuánto sube la altura frente a lo que avanza en horizontal, suavizado sobre unos metros. Cuesta
+    arriba, la cinta se inclina (hasta el máximo de BodyLink); cuesta abajo, a cero, porque la cinta no baja.
+  - **Los modos solos**: en combate o diálogo, pausa (cinta parada); a caballo, manda la bici.
+  - Funciones del juego que usa (de la lista de ScriptBind de KCD2): `Script.SetTimer`, `System.LogAlways`, `GetPos`,
+    `soul:IsInCombatDanger()`, `human:IsInDialog()`, `human:IsMounted()`. Por comprobar en el juego: que exista
+    `player`, que `kcd.log` se escriba al momento y que el temporizador siga tras cargar partida. La primera versión
+    escribe al empezar qué encuentra (`[BodyLink] prueba ...`).
 
 ### Bici estática como caballo (también KCD)
 
@@ -299,7 +312,7 @@ Marchas del caballo según la cadencia:
 
 ### Otros candidatos
 
-- **Kingdom Come: Deliverance II**: la misma base.
+- **Kingdom Come: Deliverance**: la misma base que el II.
 - **Skyrim**: probablemente el mejor técnicamente (primera persona, caballo, espadas, SKSE para leer el estado, mods de survival).
 - **Mount & Blade II: Bannerlord**: combate direccional como KCD; andar solo en batallas y ciudades.
 - **Assassin's Creed Odyssey / Valhalla**: mundos enormes, caballo y melé, en tercera persona y más arcade.
@@ -332,9 +345,10 @@ Marchas del caballo según la cadencia:
 1. **Cinta** (comprobado, 14-12-2026): se lee por FTMS y se controla por FitShow.
 2. **Mando virtual y Probar**: enlace con K-Fitness, ViGEmBus + HidHide (reenviar el mando real y generar el eje Y desde
    la velocidad de la cinta) y la pantalla Probar con la cinta simulada. Se prueba sin cinta ni juego.
-3. **KCD andando**: andar y correr con la cinta; modo pausa manual.
+3. **KCD2 andando**: andar y correr con la cinta; modo pausa manual. HidHide (instalado el 15-12-2026, falta reiniciar
+   y configurarlo) para que el juego solo vea el mando virtual.
 4. **Cámara lateral**: app Android (pose en el móvil + UDP) → detección de paso + freno de seguridad.
-5. **Mod de KCD**: estado del juego → modos automáticos.
+5. **Mod de KCD2**: posición → cuesta de la cinta; estado del juego → modos automáticos. Primera versión instalada.
 6. **Combate**: Wiimote como espada (momento y fuerza) + móvil frontal (dirección) + Nunchuk (cámara y botones); medir latencia; MotionPlus o pulseras IMU si hace falta.
 7. **Bici como caballo**.
 8. **Perfiles por juego** → RDR2, Death Stranding (equilibrio, vibración, memoria, botellas).
@@ -360,4 +374,4 @@ Son avisos para tener en cuenta antes de programar.
 - **La bici no tiene Bluetooth:** necesita el sensor de cadencia (CSC, o imán + reed switch + ESP32).
 - **El combate, lo último:** es la parte más difícil. Con los pasos 1 a 3 de la hoja de ruta ya hay algo jugable.
 
-**Primer prototipo:** leer la velocidad de la cinta (del enlace de K-Fitness) y mover el stick del mando virtual en KCD. Nada más.
+**Primer prototipo:** leer la velocidad de la cinta (del enlace de K-Fitness) y mover el stick del mando virtual en KCD2. Nada más.
