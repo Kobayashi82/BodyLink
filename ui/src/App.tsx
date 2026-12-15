@@ -265,7 +265,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
             <div><h3>Inclinarse con las cuestas del juego</h3><p className="soft">Cuesta arriba, la cinta se inclina con el terreno, hasta el máximo. Cuesta abajo, llana. Mientras el juego cuenta, manda siempre él: lo que cambies en la cinta se deshace. Hace falta el mod.</p></div>
             <button className={`go b ${c.slope ? "si" : ""}`} role="switch" aria-checked={c.slope} onClick={() => guarda({ ...c, slope: !c.slope })}>{c.slope ? "Sí" : "No"}</button>
           </div>
-          <Interruptor nombre="Bajar al quedarse sin aguante" texto="Cuando el personaje se agota esprintando, la cinta baja a trotar con él. No sube sola: cuando se recupere, con el stick o L3. Hace falta el mod." on={c.rest} cambia={() => guarda({ ...c, rest: !c.rest })} />
+          <Interruptor nombre="Bajar al quedarse sin aguante" texto="Cuando el personaje se agota esprintando, la cinta baja a trotar con él. No sube sola, y para volver a esprintar hay que pulsar L3 cuando se recupere; con el stick sube, pero trotando. Hace falta el mod." on={c.rest} cambia={() => guarda({ ...c, rest: !c.rest })} />
           {num1("slopePart", "Qué parte de la cuesta", 0.05, "", "1 es la misma del juego, que son muy empinadas; 0,33, un tercio.", 2)}
           {num1("maxIncline", "Inclinación máxima", 1, "%", "Si la cinta pasa de aquí, se baja.", 0)}
           {num1("throttle", "Fuerza del acelerador", 0.1, "km/h/s", "Con el stick a fondo, lo que cambia la velocidad cada segundo. La cinta no va más deprisa de lo que da.")}

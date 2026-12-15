@@ -114,6 +114,11 @@ pub struct Motor {
     pub hands: bool,
     /// El personaje se ha quedado sin aguante: ni esprintar ni subir hasta que lo recupere.
     pub tired: bool,
+    /// Tras agotarse no se esprinta por velocidad: hay que pedirlo con L3, o bajar antes a andar.
+    pub locked: bool,
+    /// La velocidad de correr se pidió con L3 y no se ha tocado después: otro L3 vuelve a la de antes.
+    #[serde(skip)]
+    jumped: bool,
     /// El aguante más alto desde que se agotó, y cuándo se vio.
     #[serde(skip)]
     recovered: (f64, i64),
@@ -186,7 +191,7 @@ impl Default for Motor {
 impl Motor {
     pub fn new() -> Self {
         Self {
-            mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, recovered: (0.0, 0), ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
+            mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, locked: false, jumped: false, recovered: (0.0, 0), ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
             prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, forward_since: None, button_since: None, busy_at: i64::MIN / 2, wait_release: false,
             cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
@@ -435,7 +440,7 @@ impl Motor {
             let (most, at) = self.recovered;
             self.tired = stamina.is_some() && most < FULL && !(most >= FULL_MIN && now - at >= FULL_HOLD);
         } else if self.sprinting && stamina.is_some_and(|s| s <= 0.005) {
-            self.tired = true;
+            (self.tired, self.locked) = (true, true);
             self.recovered = (0.0, now);
             out.beep = Some(Beep::Tired);
             self.target = self.target.min(trot);
@@ -449,10 +454,15 @@ impl Motor {
         let mut whole = false;
         if pressed & run != 0 {
             whole = true;
-            if self.target >= c.sprint_at {
-                self.target = self.cruise.min(c.sprint_at - 0.5);
-            } else {
-                (self.cruise, self.target) = (self.target, c.run);
+            if self.target >= c.sprint_at && !self.locked {
+                // Empujando adelante se hunde el stick sin querer: eso no puede ser para frenar.
+                if forward < DEAD {
+                    self.target = if self.jumped { self.cruise.min(trot) } else { trot };
+                    self.jumped = false;
+                }
+            } else if !self.tired {
+                (self.cruise, self.target) = (self.target, c.run.max(self.target));
+                (self.jumped, self.locked) = (true, false);
             }
             self.standing = self.target <= MIN;
         }
@@ -469,9 +479,11 @@ impl Motor {
             } else if forward.abs() >= TAP && self.push.is_none_or(|(_, up)| up != (forward > 0.0)) {
                 self.push = Some((now, forward > 0.0));
                 self.target = (self.target + c.step.copysign(forward)).clamp(MIN, c.run.max(self.target));
+                self.jumped &= self.target == before;
                 whole = true;
             } else if self.push.is_none_or(|(t, _)| now - t >= RAMP) {
                 self.throttle(forward, dt, belt.speed, c);
+                self.jumped &= self.target == before;
             }
             if forward > DEAD {
                 self.standing = false;
@@ -480,6 +492,9 @@ impl Motor {
                 self.stand();
                 self.wait_release = true;
             }
+        }
+        if self.target < c.trot_at {
+            self.locked = false;
         }
         if self.tired && self.target > trot.max(before) {
             self.target = trot.max(before);
@@ -515,7 +530,7 @@ impl Motor {
         let from = if self.sprinting { c.sprint_at - HYST } else { c.sprint_at };
         self.mode = if self.target >= from { Mode::Run } else { Mode::Walk };
         // Agotado, se suelta ya, aunque la cinta aún vaya rápida: pulsado, no se recupera.
-        let fast = self.real >= from && !self.tired;
+        let fast = self.real >= from && !self.tired && !self.locked;
         self.sprint(&mut out, now, c, sprint, fast);
         out
     }
@@ -912,9 +927,36 @@ mod tests {
         r.game = left(0.8);
         let (_, b) = r.hold(8000, 0, 0.0);
         assert!(!r.m.tired && b.speed < 3.8, "nunca sola");
+        // Con el stick sube, pero trotando; el sprint hay que pedirlo.
+        let (o, b) = r.hold(9000, 0, 1.0);
+        assert!(b.speed == r.c.run && !r.m.sprinting && o.pad.buttons & b::L3 == 0);
         r.hold(50, b::L3, 0.0);
-        let (_, b) = r.hold(9000, 0, 0.0);
+        let (_, b) = r.hold(3000, 0, 0.0);
         assert!(b.speed == r.c.run && r.m.sprinting);
+        // Otro agotamiento, y bajar a andar: después vuelve a esprintar por velocidad.
+        r.game = left(0.0);
+        r.hold(3000, 0, 0.0);
+        r.game = left(1.0);
+        r.hold(9000, 0, -1.0);
+        assert!(!r.m.locked);
+    }
+
+    #[test]
+    fn pressing_the_stick_by_accident_does_not_brake() {
+        // Le pasó al usuario: a 8 y empujando, el stick se hundió y la cinta bajó de golpe a 1,3.
+        let mut r = Rig::at(1.3);
+        r.hold(50, b::L3, 0.0);
+        r.hold(9000, 0, 0.0);
+        r.hold(200, 0, 1.0);
+        r.hold(100, b::L3, 0.6);
+        let (_, b) = r.hold(4000, 0, 0.0);
+        assert_eq!(b.speed, r.c.run);
+        // Sin empujar, vuelve a la de antes; si se ha subido con el stick, solo a trotar.
+        r.hold(50, b::L3, 0.0);
+        assert!((r.m.target - 1.3).abs() < 0.11);
+        let mut r = Rig::at(5.5);
+        r.hold(50, b::L3, 0.0);
+        assert!((r.m.target - 4.1).abs() < 0.01, "{}", r.m.target);
     }
 
     #[test]

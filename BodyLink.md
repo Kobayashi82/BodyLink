@@ -131,6 +131,7 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 - **Órdenes a la cinta**: tras cada una calla 1,5 segundos, y con órdenes seguidas no manda ni un dato (medido). Se espera
   a que conteste antes de mandar otra, y los cambios con el stick van a saltos de 0,5 km/h.
 - **El aguante**: al agotarse esprintando, BodyLink suelta el sprint y la cinta baja a trotar, con tres notas. No sube sola;
+  después, el stick sube la cinta pero trotando: el sprint hay que pedirlo con L3 (o haber bajado antes a andar). Y
   hasta que el personaje lo recupera del todo, tampoco deja subir al stick ni a L3. Medido en Kingdom Come II: 47 segundos de
   sprint (3,7 por segundo de 177). Con el botón de esprintar aún pulsado se queda a cero; al soltarlo se recupera trotando:
   un tercio en 1 segundo y lleno en 6. Por eso se suelta en cuanto se agota.
