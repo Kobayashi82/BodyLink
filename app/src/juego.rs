@@ -54,11 +54,6 @@ impl Juego {
         self.0.lock().unwrap().ultimo.filter(|g| ahora() - g.at < CALLADO)
     }
 
-    /// ¿Se está jugando? Un menú, donde el mod calla, sigue siendo jugar.
-    pub fn jugando(&self) -> bool {
-        self.0.lock().unwrap().ultimo.is_some_and(|g| ahora() - g.at < 60_000)
-    }
-
     /// El tope de velocidad del personaje (km/h), o `None` para dejarle como es.
     pub fn pon_tope(&self, kmh: Option<f64>) {
         self.0.lock().unwrap().tope = kmh;

@@ -1,10 +1,10 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Elegir } from "./Combo";
 import Mando from "./Mando";
-import { type Config, type Estado, FASES, invoke, NOMBRES, num, type Oculto, useEstado } from "./api";
+import { type Config, type Estado, FASES, invoke, NOMBRES, num, type JuegoConocido, type Oculto, type Tuning, useEstado } from "./api";
 
-type Vista = "estado" | "probar" | "mando" | "cinta" | "ajustes";
-const VISTAS: [Vista, string][] = [["estado", "Estado"], ["probar", "Probar"], ["mando", "Mando"], ["cinta", "Cinta"], ["ajustes", "Ajustes"]];
+type Vista = "estado" | "probar" | "mando" | "cinta" | "juegos" | "ajustes";
+const VISTAS: [Vista, string][] = [["estado", "Estado"], ["probar", "Probar"], ["mando", "Mando"], ["cinta", "Cinta"], ["juegos", "Juegos"], ["ajustes", "Ajustes"]];
 
 export default function App() {
   const [vista, setVista] = useState<Vista>("estado");
@@ -18,7 +18,7 @@ export default function App() {
         {e && <Pausa e={e} />}
       </header>
       <main>
-        {!e ? null : vista === "estado" ? <Resumen e={e} ir={setVista} /> : vista === "probar" ? <Probar e={e} /> : <Ajustes vista={vista} />}
+        {!e ? null : vista === "estado" ? <Resumen e={e} ir={setVista} /> : vista === "probar" ? <Probar e={e} /> : vista === "juegos" ? <Juegos abierto={e.vivo.abierto} /> : <Ajustes vista={vista} />}
       </main>
     </>
   );
@@ -144,6 +144,62 @@ function ConWindows() {
 
 const BOTONES = NOMBRES.map((n) => ({ valor: n, texto: n }));
 
+/** Lo que cambia de un juego a otro. BodyLink ve cuál está abierto y pone lo suyo. */
+function Juegos({ abierto }: { abierto: string | null }) {
+  const [c, setC] = useState<Config>();
+  const [l, setL] = useState<JuegoConocido[]>([]);
+  const [cual, setCual] = useState(abierto ?? "");
+  const [msg, setMsg] = useState("");
+  const lee = () => Promise.all([invoke<Config>("config").then(setC), invoke<JuegoConocido[]>("juegos").then(setL)]);
+  useEffect(() => void lee(), []);
+  if (!c) return null;
+  const j = l.find((x) => x.id === cual);
+  const t: Tuning = j?.tuning ?? { trotAt: c.trotAt, sprintAt: c.sprintAt, stickWalk: c.stickWalk, sprint: c.buttons.sprint, sprintStyle: c.buttons.sprintStyle };
+  const manda = (n: Config) => invoke("guarda_config", { config: n }).then(() => (setMsg(""), lee()), (x) => setMsg(String(x)));
+  const pon = (p: Partial<Tuning>) => {
+    const n = { ...t, ...p };
+    if (j) return manda({ ...c, games: { ...c.games, [j.id]: n } });
+    const { sprint, sprintStyle, ...v } = n;
+    return manda({ ...c, ...v, buttons: { ...c.buttons, sprint, sprintStyle } });
+  };
+  const paso = (k: "trotAt" | "sprintAt" | "stickWalk", nombre: string, de: number, unidad: string, texto: string, d = 1) => (
+    <div className="ajuste">
+      <div><h3>{nombre}</h3><p className="soft">{texto}</p></div>
+      <span className="paso">
+        <button aria-label={`Menos: ${nombre}`} onClick={() => pon({ [k]: Math.round((t[k] - de) * 100) / 100 })}>−</button>
+        <b>{num(t[k], d)} {unidad}</b>
+        <button aria-label={`Más: ${nombre}`} onClick={() => pon({ [k]: Math.round((t[k] + de) * 100) / 100 })}>+</button>
+      </span>
+    </div>
+  );
+  const { [cual]: _, ...sin } = c.games;
+  return (
+    <>
+      <h1>Juegos</h1>
+      <p className="soft">{abierto ? `Abierto ahora: ${l.find((x) => x.id === abierto)?.name}. Se usan sus ajustes.` : "No hay abierto ninguno de los conocidos: se usan los generales."}</p>
+      <div className="ajustes">
+        <div className="ajuste">
+          <div><h3>Ajustes de</h3><p className="soft">{!j ? "Para cualquier juego que no esté en la lista." : j.own ? "Tiene los suyos propios." : j.id === "kcd2" ? "Usa los generales hasta que cambies algo aquí." : "Sin probar todavía: es un punto de partida."}</p></div>
+          <Elegir etiqueta="Juego" valor={cual} opciones={[{ valor: "", texto: "General" }, ...l.map((x) => ({ valor: x.id, texto: x.name }))]} cambia={setCual} />
+        </div>
+        {paso("trotAt", "Trotar desde", 0.1, "km/h", "Por debajo, el personaje anda; desde aquí, trota.")}
+        {paso("sprintAt", "Esprintar desde", 0.1, "km/h", "Desde aquí, el personaje esprinta (y gasta aguante).")}
+        {paso("stickWalk", "Stick al andar", 0.05, "", "Lo que se inclina (de 0 a 1) para que ande. En Kingdom Come II, entre 0,35 y 0,7.", 2)}
+        <div className="ajuste">
+          <div><h3>Botón de esprintar del juego</h3><p className="soft">El que pulsa el mando virtual al llegar a esa velocidad.</p></div>
+          <Elegir etiqueta="Botón de esprintar" valor={t.sprint} opciones={BOTONES} cambia={(x) => pon({ sprint: x })} />
+        </div>
+        <div className="ajuste">
+          <div><h3>Cómo esprinta</h3><p className="soft">Hay juegos en que se mantiene pulsado y otros en que se pulsa una vez para empezar y otra para acabar.</p></div>
+          <Elegir etiqueta="Cómo esprinta" valor={t.sprintStyle} opciones={[{ valor: "hold", texto: "Mantener pulsado" }, { valor: "toggle", texto: "Una pulsación" }]} cambia={(x) => pon({ sprintStyle: x as "hold" | "toggle" })} />
+        </div>
+        {j?.own && <button className="go b" onClick={() => manda({ ...c, games: sin })}>Volver a los de inicio</button>}
+      </div>
+      {msg && <p className="error">{msg}</p>}
+    </>
+  );
+}
+
 /** Los botones y los límites de la cinta, que pone BodyLink (K-Fitness solo recorta a lo que da la cinta). */
 function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
   const [c, setC] = useState<Config>();
@@ -157,7 +213,8 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
     // Al cambiar el tope, andar y trotar se estiran con él, desde el mínimo de la cinta.
     const tope = Math.min(Math.max(r, 2), c.maxSpeed), por = (tope - 0.8) / (c.run - 0.8);
     const escala = (x: number) => Math.round((0.8 + (x - 0.8) * por) * 100) / 100;
-    return guarda({ ...c, run: tope, trotAt: escala(c.trotAt), sprintAt: escala(c.sprintAt) });
+    const games = Object.fromEntries(Object.entries(c.games).map(([g, t]) => [g, { ...t, trotAt: escala(t.trotAt), sprintAt: escala(t.sprintAt) }]));
+    return guarda({ ...c, run: tope, trotAt: escala(c.trotAt), sprintAt: escala(c.sprintAt), games });
   };
   const num1 = (k: keyof Config, nombre: string, de: number, unidad: string, texto: string, d = 1) => (
     <div className="ajuste" key={k}>
@@ -172,7 +229,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
   const sino = (k: "startHidden" | "closeHides" | "hideInGame" | "beep", nombre: string, texto: string) => (
     <Interruptor key={k} nombre={nombre} texto={texto} on={c[k]} cambia={() => guarda({ ...c, [k]: !c[k] })} />
   );
-  const btn = (k: "run" | "pause" | "hands" | "sprint", nombre: string, texto: string) => (
+  const btn = (k: "run" | "pause" | "hands", nombre: string, texto: string) => (
     <div className="ajuste" key={k}>
       <div><h3>{nombre}</h3><p className="soft">{texto}</p></div>
       <Elegir etiqueta={nombre} valor={c.buttons[k]} opciones={BOTONES} cambia={(x) => guarda({ ...c, buttons: { ...c.buttons, [k]: x } })} />
@@ -185,7 +242,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
         <div className="ajustes">
           {sino("startHidden", "Empezar escondido", "Al abrirlo, solo el icono junto al reloj, sin ventana.")}
           {sino("closeHides", "Al cerrar la ventana, seguir junto al reloj", "Si no, se cierra del todo y el juego se queda sin mando. Al salir, siempre se para antes la cinta.")}
-          {sino("hideInGame", "Esconderse al empezar a jugar", "Cuando el mod empieza a contar lo que pasa en el juego.")}
+          {sino("hideInGame", "Esconderse al empezar a jugar", "Cuando se abre uno de los juegos de la pestaña Juegos.")}
           <ConWindows />
           {sino("beep", "Pitar con manos libres", "Agudo al entrar y grave al volver a la cinta.")}
         </div>
@@ -194,11 +251,6 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
           {btn("run", "Saltar a correr", "Con la cinta en marcha, la pone a la velocidad de correr; otra vez, vuelve a la de antes. No llega al juego.")}
           {btn("pause", "Parar", "Un toque: el personaje se para y la cinta va al mínimo. Mantenido: la cinta se para y el mando pasa tal cual. No llega al juego.")}
           {btn("hands", "Manos libres", "Un toque: el stick mueve al personaje y la cinta va al mínimo (coger flores, andar por una casa). Otro, o el de parar: vuelve la cinta. No llega al juego.")}
-          {btn("sprint", "Esprintar en el juego", "El botón que pulsa el mando virtual cuando la cinta, de verdad, pasa de la velocidad de esprintar.")}
-          <div className="ajuste">
-            <div><h3>Cómo esprinta el juego</h3><p className="soft">Hay juegos en que se mantiene pulsado y otros en que se pulsa una vez para empezar y otra para acabar.</p></div>
-            <Elegir etiqueta="Cómo esprinta" valor={c.buttons.sprintStyle} opciones={[{ valor: "hold", texto: "Mantener pulsado" }, { valor: "toggle", texto: "Una pulsación" }]} cambia={(x) => guarda({ ...c, buttons: { ...c.buttons, sprintStyle: x as "hold" | "toggle" } })} />
-          </div>
           <div className="ajuste">
             <div><h3>Cruceta arriba y abajo</h3><p className="soft">Con la cinta en marcha, sube o baja la velocidad a pasos. Mientras, no llegan al juego.</p></div>
             <button className={`go b ${c.buttons.dpadSpeed ? "si" : ""}`} role="switch" aria-checked={c.buttons.dpadSpeed} onClick={() => guarda({ ...c, buttons: { ...c.buttons, dpadSpeed: !c.buttons.dpadSpeed } })}>{c.buttons.dpadSpeed ? "Sí" : "No"}</button>
@@ -208,7 +260,6 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
       ) : (
         <div className="ajustes">
           {num1("run", "A tope", 0.1, "km/h", "A esta velocidad tuya el personaje esprinta a tope. Hasta aquí sube el stick, y a esta salta al pulsarlo. Al cambiarla, trotar y esprintar se ajustan en proporción.")}
-          {num1("sprintAt", "Esprintar desde", 0.1, "km/h", "Desde aquí, el personaje esprinta (y gasta aguante).")}
           {num1("maxSpeed", "Velocidad máxima", 0.1, "km/h", "Nunca más rápido, tampoco con los botones de la cinta. Si va más rápida, se baja.")}
           <div className="ajuste">
             <div><h3>Inclinarse con las cuestas del juego</h3><p className="soft">Cuesta arriba, la cinta se inclina con el terreno, hasta el máximo. Cuesta abajo, llana. Mientras el juego cuenta, manda siempre él: lo que cambies en la cinta se deshace. Hace falta el mod.</p></div>
@@ -216,8 +267,6 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
           </div>
           {num1("slopePart", "Qué parte de la cuesta", 0.05, "", "1 es la misma del juego, que son muy empinadas; 0,33, un tercio.", 2)}
           {num1("maxIncline", "Inclinación máxima", 1, "%", "Si la cinta pasa de aquí, se baja.", 0)}
-          {num1("trotAt", "Trotar desde", 0.1, "km/h", "Por debajo, el personaje anda; desde aquí, trota.")}
-          {num1("stickWalk", "Stick al andar", 0.05, "", "Lo que se inclina (de 0 a 1) para que el personaje ande. En Kingdom Come II, entre 0,35 y 0,7.", 2)}
           {num1("throttle", "Fuerza del acelerador", 0.1, "km/h/s", "Con el stick a fondo, lo que cambia la velocidad cada segundo. La cinta no va más deprisa de lo que da.")}
           {num1("step", "Escalón", 0.1, "km/h", "Lo que cambia cada toque del stick (o de la cruceta). Mantenido, sigue cambiando.")}
           {num1("beltRate", "Lo que acelera la cinta", 0.1, "km/h/s", "La cinta marca ya la velocidad pedida aunque tarde en llegar: el personaje acelera a este ritmo.")}

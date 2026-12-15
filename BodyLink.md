@@ -282,6 +282,18 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
     temporizadores: se empieza con el aviso `OnGameplayStarted`. **Probado en el juego el 15-12-2026**: la posición sale al
     momento, cuatro veces por segundo. Falta ver cambiar combate, diálogo y a caballo.
 
+### Death Stranding 1 y 2 (buscado el 15-12-2026, sin probar)
+
+- **Director's Cut** (`ds.exe`): el mod cooperativo `openstrand-mod/openstrand` (MIT, activo) tiene mapeado el juego para
+  la compilación 13300582 de Steam: `mod/localplayer.h` y `mod/gamelayout.h`. El jugador sale del gestor en
+  `imagen+0x7bc7568` (lista en +0x40, cuenta en +0x38, el de número 0), y de él su entidad, con la posición. También
+  vehículos, escenas, MULEs (fase de alerta de su campamento) y BTs. Se puede leer desde fuera con `ReadProcessMemory`, sin
+  meter nada en el juego. Si una actualización cambia la compilación, hay que rehacer las direcciones.
+- **On the Beach** (`DS2.exe`): sin Denuvo y con cargador de ASI. Código publicado en `gutzufuss1477/DS2-Mods` (versión
+  1.10.89.0), pero la posición de Sam no aparece ahí. Hay tablas de Cheat Engine con coordenadas y velocidad en FearLess.
+  El mod 84 de Nexus pone la velocidad de andar de 1 a 100, así que el juego admite velocidades intermedias.
+- Los «trainers» sueltos de GitHub, sin código, ni bajarlos: muchos parecen trampas.
+
 ### Bici estática como caballo (también KCD)
 
 Marchas del caballo según la cadencia:

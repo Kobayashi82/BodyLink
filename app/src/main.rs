@@ -8,6 +8,7 @@ mod enlace;
 mod hidhide;
 mod juego;
 mod mandos;
+mod proceso;
 mod stadia;
 
 use std::{
@@ -16,7 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bodylink_core::{Belt, Order, Phase, config::Config, game::Game, motor::Motor, pad::Pad, sim::Sim};
+use bodylink_core::{Belt, Order, Phase, config::{Config, GAMES}, game::Game, motor::Motor, pad::Pad, sim::Sim};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
@@ -45,6 +46,8 @@ pub struct App {
     sim: Mutex<Option<Sim>>,
     ordenes: UnboundedSender<Order>,
     juego: juego::Juego,
+    /// El juego abierto, de los que se conocen: pone sus ajustes.
+    abierto: proceso::Abierto,
 }
 
 /// Lo de cada vuelta, para la pantalla.
@@ -63,6 +66,7 @@ struct Vivo {
     vibra_juego: (u8, u8),
     /// Lo que cuenta el mod del juego.
     game: Option<Game>,
+    abierto: Option<&'static str>,
     ordenes: Vec<String>,
 }
 
@@ -100,7 +104,8 @@ fn bucle(handle: AppHandle) {
             None if virt.is_ok() && slot_virtual.is_none() => None,
             None => mandos::real(slot_virtual).map(|(i, p)| (Some(i), p)),
         };
-        let c = app.config.lock().unwrap().clone();
+        let abierto = app.abierto.ahora();
+        let c = app.config.lock().unwrap().for_game(abierto);
         let belt = match app.sim.lock().unwrap().as_mut() {
             Some(s) => Some(s.tick(now)),
             None => app.enlace.lock().unwrap().belt,
@@ -108,7 +113,7 @@ fn bucle(handle: AppHandle) {
         let game = app.juego.ultimo();
         let out = app.motor.lock().unwrap().step(now, real.map(|r| r.1), belt, game, &c);
         app.juego.pon_tope(out.character);
-        if app.juego.jugando() != jugando {
+        if abierto.is_some() != jugando {
             jugando = !jugando;
             if jugando && c.hide_in_game {
                 bandeja::esconde(&handle);
@@ -168,6 +173,7 @@ fn bucle(handle: AppHandle) {
             v.virtual_error = error;
             v.vibra_juego = juego;
             v.game = game;
+            v.abierto = abierto;
             v.belt = belt;
             v.nota = out.note.map(str::to_string);
             for o in &out.orders {
@@ -203,6 +209,13 @@ fn guarda_config(app: tauri::State<App>, config: Config) -> Result<Config, Strin
     *app.config.lock().unwrap() = c.clone();
     guarda(&app)?;
     Ok(c)
+}
+
+/// Los juegos conocidos, con los ajustes que usa cada uno.
+#[tauri::command]
+fn juegos(app: tauri::State<App>) -> Value {
+    let c = app.config.lock().unwrap();
+    GAMES.iter().map(|(id, name, _)| json!({ "id": id, "name": name, "own": c.games.contains_key(*id), "tuning": c.tuning(id) })).collect()
 }
 
 #[tauri::command]
@@ -266,7 +279,7 @@ fn main() {
             let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
             app.manage(App {
                 motor: Mutex::new(Motor::new()), config: Mutex::new(config), ruta, enlace: Default::default(), vivo: Default::default(),
-                sim: Mutex::new(None), ordenes: tx, juego: juego::Juego::arranca(),
+                sim: Mutex::new(None), ordenes: tx, juego: juego::Juego::arranca(), abierto: proceso::Abierto::arranca(),
             });
             tauri::async_runtime::spawn(enlace::vigila(app.handle().clone(), rx));
             bandeja::crea(app)?;
@@ -277,7 +290,7 @@ fn main() {
             std::thread::spawn(move || bucle(h));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, con_windows, pon_con_windows, pausa, simula, boton_sim, hidhide::oculto])
+        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, juegos, con_windows, pon_con_windows, pausa, simula, boton_sim, hidhide::oculto])
         .run(tauri::generate_context!())
         .expect("no se ha podido abrir BodyLink");
 }

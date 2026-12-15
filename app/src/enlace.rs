@@ -103,7 +103,7 @@ pub async fn vigila(handle: AppHandle, mut ordenes: UnboundedReceiver<Order>) {
                         if vueltas % 5 == 0 && w.write_all(b"{\"cmd\":\"status\"}\n").await.is_err() {
                             break;
                         }
-                        let j = handle.state::<App>().juego.jugando();
+                        let j = handle.state::<App>().abierto.ahora().is_some();
                         if j != jugando {
                             jugando = j;
                             if w.write_all(format!("{{\"cmd\":\"playing\",\"on\":{j}}}\n").as_bytes()).await.is_err() {

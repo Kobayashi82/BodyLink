@@ -1,6 +1,27 @@
 //! Lo que se ajusta en la ventana: los límites de la cinta (los pone BodyLink, no K-Fitness) y los botones.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+
+/// Los juegos que se conocen: identificador, nombre y ejecutable.
+pub const GAMES: [(&str, &str, &str); 4] = [
+    ("kcd2", "Kingdom Come: Deliverance II", "KingdomCome.exe"),
+    ("rdr2", "Red Dead Redemption 2", "RDR2.exe"),
+    ("ds", "Death Stranding", "ds.exe"),
+    ("ds2", "Death Stranding 2", "DS2.exe"),
+];
+
+/// Lo que cambia de un juego a otro. Lo demás (la cinta, los botones de BodyLink) es igual para todos.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Tuning {
+    pub trot_at: f64,
+    pub sprint_at: f64,
+    pub stick_walk: f64,
+    pub sprint: String,
+    pub sprint_style: String,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -36,8 +57,10 @@ pub struct Config {
     pub start_hidden: bool,
     /// Cerrar la ventana la esconde; si no, sale (y para la cinta).
     pub close_hides: bool,
-    /// Esconder la ventana cuando el juego empieza a contar.
+    /// Esconder la ventana al abrirse un juego.
     pub hide_in_game: bool,
+    /// Los juegos con ajustes propios. Los de arriba son los generales, para los demás.
+    pub games: BTreeMap<String, Tuning>,
     pub buttons: Buttons,
 }
 
@@ -61,7 +84,7 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, buttons: Buttons::default() }
+        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, games: BTreeMap::new(), buttons: Buttons::default() }
     }
 }
 
@@ -98,6 +121,31 @@ impl Config {
         if speed >= self.trot_at - if trotting { 0.3 } else { 0.0 } { 1.0 } else { self.stick_walk }
     }
 
+    /// Los ajustes de un juego: los que se hayan puesto o, si no, de los generales lo que se sabe que cambia.
+    pub fn tuning(&self, game: &str) -> Tuning {
+        if let Some(t) = self.games.get(game) {
+            return t.clone();
+        }
+        // De estos tres, solo lo que dicen sus controles: está sin medir.
+        let (sprint, style) = match game {
+            "rdr2" => ("A", "hold"),
+            "ds" | "ds2" => ("L3", "toggle"),
+            _ => (self.buttons.sprint.as_str(), self.buttons.sprint_style.as_str()),
+        };
+        Tuning { trot_at: self.trot_at, sprint_at: self.sprint_at, stick_walk: self.stick_walk, sprint: sprint.into(), sprint_style: style.into() }
+    }
+
+    /// La configuración con lo de este juego puesto.
+    pub fn for_game(&self, game: Option<&str>) -> Config {
+        let mut c = self.clone();
+        if let Some(g) = game {
+            let t = self.tuning(g);
+            (c.trot_at, c.sprint_at, c.stick_walk) = (t.trot_at, t.sprint_at, t.stick_walk);
+            (c.buttons.sprint, c.buttons.sprint_style) = (t.sprint, t.sprint_style);
+        }
+        c
+    }
+
     /// Lo que no tiene sentido, a algo que sí: velocidades dentro de lo que da la cinta y en orden.
     pub fn fixed(mut self) -> Self {
         let d = Self::default();
@@ -112,9 +160,38 @@ impl Config {
         self.stick_walk = ok(self.stick_walk, 0.1, 1.0, d.stick_walk);
         self.step = ok(self.step, 0.1, 2.0, d.step);
         self.throttle = ok(self.throttle, 0.2, 3.0, d.throttle);
+        self.games.retain(|id, _| GAMES.iter().any(|g| g.0 == id));
+        let run = self.run;
+        for t in self.games.values_mut() {
+            t.sprint_at = ok(t.sprint_at, 1.2, run - 0.1, self.sprint_at);
+            t.trot_at = ok(t.trot_at, 1.0, t.sprint_at - 0.1, self.trot_at.min(t.sprint_at - 0.1));
+            t.stick_walk = ok(t.stick_walk, 0.1, 1.0, d.stick_walk);
+        }
         self.slope_part = ok(self.slope_part, 0.05, 1.0, d.slope_part);
         self.brake_rate = ok(self.brake_rate, 0.05, 5.0, d.brake_rate);
         self.belt_rate = ok(self.belt_rate, 0.05, 5.0, d.belt_rate);
         self
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_game_has_its_own() {
+        let mut c = Config { stick_walk: 0.6, ..Config::default() };
+        assert_eq!(c.for_game(None), c);
+        assert_eq!(c.for_game(Some("kcd2")), c, "sin tocar, los generales");
+        assert_eq!(c.for_game(Some("rdr2")).buttons.sprint, "A");
+        c.games.insert("rdr2".into(), Tuning { stick_walk: 0.3, sprint_at: 99.0, ..c.tuning("rdr2") });
+        c.games.insert("otro".into(), c.tuning("ds"));
+        let c = c.fixed();
+        let g = c.for_game(Some("rdr2"));
+        assert_eq!((g.stick_walk, g.sprint_at, c.stick_walk), (0.3, c.run - 0.1, 0.6));
+        assert_eq!(c.games.len(), 1, "los que no se conocen, fuera");
+        // Una configuración guardada antes de los perfiles sigue valiendo.
+        let old: Config = serde_json::from_str(r#"{"run":8,"stickWalk":0.5}"#).unwrap();
+        assert_eq!((old.run, old.stick_walk, old.games.len()), (8.0, 0.5, 0));
     }
 }
