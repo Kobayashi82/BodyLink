@@ -8,6 +8,7 @@
 //! - El stick izquierdo es el acelerador: adelante sube la velocidad y atrás la baja, más deprisa cuanto más se empuja; al
 //!   soltarlo, se queda. Atrás hasta el mínimo, el personaje se para.
 //! - El botón de parar: un toque, el personaje quieto y la cinta al mínimo; mantenido, la cinta se para.
+//! - Manos libres (otro botón): el mando pasa tal cual y la cinta va al mínimo, hasta pulsarlo otra vez o el de parar.
 //! - En combate, en un diálogo o a caballo, el mando pasa tal cual y la cinta va al mínimo. Pero si el combate empieza
 //!   corriendo, se sigue corriendo: igual se quiere huir.
 
@@ -73,6 +74,8 @@ pub struct Output {
     pub rumble: u8,
     /// El tope de velocidad del personaje, en km/h, para el mod. `None`: sin tope, el juego manda.
     pub character: Option<f64>,
+    /// Pitar: `true`, agudo (manos libres); `false`, grave (otra vez con la cinta).
+    pub beep: Option<bool>,
     /// Algo que contar en la pantalla.
     pub note: Option<&'static str>,
 }
@@ -88,6 +91,8 @@ pub struct Motor {
     pub standing: bool,
     /// El mando pasa tal cual por lo que pasa en el juego (combate, diálogo, a caballo).
     pub free: bool,
+    /// Manos libres, pedido con su botón.
+    pub hands: bool,
     /// El combate empezó corriendo: se sigue con la cinta hasta que acabe o se pulse parar.
     pub fleeing: bool,
     /// El juego está esprintando.
@@ -151,7 +156,7 @@ impl Default for Motor {
 impl Motor {
     pub fn new() -> Self {
         Self {
-            mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, fleeing: false, sprinting: false, real: 0.0,
+            mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, fleeing: false, sprinting: false, real: 0.0,
             prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, forward_since: None, button_since: None, busy_at: i64::MIN / 2, wait_release: false,
             cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
@@ -203,11 +208,21 @@ impl Motor {
         self.mode = Mode::Walk;
     }
 
+    /// De manos libres a la cinta, con el personaje quieto.
+    fn leave_hands(&mut self, out: &mut Output) {
+        if self.hands {
+            (self.hands, self.free, self.busy_at) = (false, false, i64::MIN / 2);
+            self.stand();
+            self.wait_release = true;
+            out.beep = Some(false);
+        }
+    }
+
     /// Lo que pasa en el juego: pone `free` (el mando, tal cual) y `fleeing`.
     fn watch_game(&mut self, now: i64, game: Option<Game>, moving: bool) {
         let g = game.unwrap_or_default();
         let combat_starts = g.combat && now - self.busy_at > CALM;
-        if g.combat || g.dialog || g.mounted {
+        if g.combat || g.dialog || g.mounted || self.hands {
             self.busy_at = now;
         }
         if now - self.busy_at > CALM {
@@ -223,7 +238,7 @@ impl Motor {
         if combat_starts && moving && self.mode == Mode::Run {
             self.fleeing = true;
         }
-        if g.dialog || g.mounted {
+        if g.dialog || g.mounted || self.hands {
             self.fleeing = false;
         }
         if !self.fleeing && !self.free {
@@ -252,14 +267,25 @@ impl Motor {
 
         let stale = belt.is_some_and(|x| now - x.at > STALE);
         let moving = belt.is_some_and(|x| x.phase == Phase::Running) && !stale;
-        // El botón de parar no llega al juego: es de BodyLink.
-        out.pad.buttons &= !pause;
+        let hands = button(&c.buttons.hands);
+        // Estos botones no llegan al juego: son de BodyLink.
+        let ours = pause | hands;
+        out.pad.buttons &= !ours;
+        if hands != 0 && pressed & hands != 0 && !self.paused {
+            if self.hands {
+                self.leave_hands(&mut out);
+            } else {
+                self.hands = true;
+                out.beep = Some(true);
+            }
+        }
         if pause != 0 && pressed & pause != 0 {
             if self.paused {
                 self.paused = false;
             } else {
                 // Al pulsar ya frena; si se mantiene, además se para.
                 self.button_since = Some(now);
+                self.leave_hands(&mut out);
                 self.fleeing = false;
                 self.stand();
                 self.wait_release = true;
@@ -305,7 +331,7 @@ impl Motor {
             self.end_moving(&mut out, now, c, sprint);
             if self.free {
                 self.forward_since = None;
-                out.note = Some("Combate, diálogo o a caballo: el mando pasa tal cual.");
+                out.note = Some(if self.hands { "Manos libres: el mando pasa tal cual." } else { "Combate, diálogo o a caballo: el mando pasa tal cual." });
             } else if let Some(x) = belt {
                 self.still(&mut out, now, forward, x.phase);
             }
@@ -358,8 +384,8 @@ impl Motor {
             self.speed_order(&mut out, now, c, &belt, game, false, pressed & pause != 0);
             self.sprint(&mut out, now, c, sprint, false);
             // El sprint y el salto a correr son del juego aquí: el mando, tal cual.
-            out.pad.buttons = real.buttons & !pause;
-            out.note = Some("Combate, diálogo o a caballo: el mando pasa tal cual y la cinta va al mínimo.");
+            out.pad.buttons = real.buttons & !ours;
+            out.note = Some(if self.hands { "Manos libres: el mando pasa tal cual y la cinta va al mínimo." } else { "Combate, diálogo o a caballo: el mando pasa tal cual y la cinta va al mínimo." });
             return out;
         }
 
@@ -746,6 +772,41 @@ mod tests {
         r.hold(100, b::GUIDE, 0.0);
         let (o, b) = r.hold(20_000, 0, -0.5);
         assert!(r.m.free && !r.m.sprinting && b.speed == MIN && o.pad.ly == axis(-0.5), "se planta a pelear");
+    }
+
+    #[test]
+    fn hands_free_and_back() {
+        let mut r = Rig::at(4.0);
+        let (o, _) = r.hold(50, b::ASSIST, 0.0);
+        assert!(r.m.hands && r.m.free && o.pad.buttons == 0);
+        let (o, b) = r.hold(12_000, b::L3 | b::UP, 0.6);
+        assert_eq!((o.pad.ly, o.pad.buttons, o.character, b.speed), (axis(0.6), b::L3 | b::UP, None, MIN), "un mando normal, y la cinta al mínimo");
+        // Un combate en medio no lo quita.
+        r.game = COMBAT;
+        r.hold(3000, 0, 1.0);
+        r.game = Some(Game::default());
+        r.hold(5000, 0, 1.0);
+        assert!(r.m.hands && r.m.free);
+        // Volver: quieto al momento, y hasta soltar el stick no anda.
+        let (o, _) = r.hold(50, b::ASSIST, 1.0);
+        assert!(!r.m.free && r.m.standing && o.pad.ly == 0);
+        r.hold(3000, 0, 1.0);
+        assert!(r.m.standing);
+        r.hold(50, 0, 0.0);
+        assert!(r.hold(50, 0, 1.0).0.pad.ly > 0, "y empujando, anda con la cinta");
+        // El botón de parar también devuelve a la cinta.
+        r.hold(50, b::ASSIST, 0.0);
+        r.hold(50, 0, 0.0);
+        r.hold(50, b::GUIDE, 0.0);
+        assert!(!r.m.hands && !r.m.free && r.m.standing && !r.m.paused && !r.stopped());
+    }
+
+    #[test]
+    fn hands_free_with_the_belt_stopped_does_not_start_it() {
+        let mut r = Rig::new();
+        r.hold(50, b::ASSIST, 0.0);
+        let (o, _) = r.hold(3000, 0, 1.0);
+        assert!(r.orders.is_empty() && o.pad.ly == axis(1.0));
     }
 
     #[test]

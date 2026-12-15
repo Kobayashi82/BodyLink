@@ -30,6 +30,8 @@ pub struct Config {
     /// tarde en llegar: la de verdad se calcula con esto, y el personaje va a ella.
     pub belt_rate: f64,
     pub brake_rate: f64,
+    /// Pitar al entrar en manos libres y al salir: el mando de Stadia por Bluetooth no vibra.
+    pub beep: bool,
     pub buttons: Buttons,
 }
 
@@ -41,6 +43,8 @@ pub struct Buttons {
     pub run: String,
     /// Un toque: el personaje se para y la cinta, al mínimo. Mantenido: la cinta se para y el mando pasa tal cual.
     pub pause: String,
+    /// Manos libres, y volver: el stick mueve al personaje y la cinta va al mínimo (coger flores, andar por una casa).
+    pub hands: String,
     /// La cruceta arriba y abajo cambia la velocidad.
     pub dpad_speed: bool,
     /// El botón de esprintar del juego.
@@ -51,13 +55,13 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, buttons: Buttons::default() }
+        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, buttons: Buttons::default() }
     }
 }
 
 impl Default for Buttons {
     fn default() -> Self {
-        Self { run: "L3".into(), pause: "Stadia".into(), dpad_speed: false, sprint: "L3".into(), sprint_style: "hold".into() }
+        Self { run: "L3".into(), pause: "Stadia".into(), hands: "Asistente".into(), dpad_speed: false, sprint: "L3".into(), sprint_style: "hold".into() }
     }
 }
 

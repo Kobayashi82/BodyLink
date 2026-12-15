@@ -54,7 +54,7 @@ function Resumen({ e, ir }: { e: Estado; ir: (v: Vista) => void }) {
         <Juego e={e} />
       </div>
       <div className="bloque ahora">
-        <div><small>Ahora</small><strong>{m.paused ? "En pausa" : m.free ? "Mando normal" : b?.phase === "running" ? m.standing ? "Quieto, con la cinta al mínimo" : (m.mode === "run" ? (m.sprinting ? "Corriendo" : "Acelerando para correr") : "Andando") : "Cinta parada"}</strong></div>
+        <div><small>Ahora</small><strong>{m.paused ? "En pausa" : m.hands ? "Manos libres" : m.free ? "Mando normal" : b?.phase === "running" ? m.standing ? "Quieto, con la cinta al mínimo" : (m.mode === "run" ? (m.sprinting ? "Corriendo" : "Acelerando para correr") : "Andando") : "Cinta parada"}</strong></div>
         <div><small>Velocidad pedida</small><strong>{b?.phase === "running" ? `${num(m.target)} km/h` : "—"}</strong></div>
         <div><small>Cinta</small><strong>{b ? `${num(b.phase === "running" ? m.real : b.speed)} km/h · ${num(b.incline, 0)} %` : "—"}</strong></div>
       </div>
@@ -148,7 +148,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
       </span>
     </div>
   );
-  const btn = (k: "run" | "pause" | "sprint", nombre: string, texto: string) => (
+  const btn = (k: "run" | "pause" | "hands" | "sprint", nombre: string, texto: string) => (
     <div className="ajuste" key={k}>
       <div><h3>{nombre}</h3><p className="soft">{texto}</p></div>
       <Elegir etiqueta={nombre} valor={c.buttons[k]} opciones={BOTONES} cambia={(x) => guarda({ ...c, buttons: { ...c.buttons, [k]: x } })} />
@@ -161,6 +161,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
         <div className="ajustes">
           {btn("run", "Saltar a correr", "Con la cinta en marcha, la pone a la velocidad de correr; otra vez, vuelve a la de antes. No llega al juego.")}
           {btn("pause", "Parar", "Un toque: el personaje se para y la cinta va al mínimo. Mantenido: la cinta se para y el mando pasa tal cual. No llega al juego.")}
+          {btn("hands", "Manos libres", "Un toque: el stick mueve al personaje y la cinta va al mínimo (coger flores, andar por una casa). Otro, o el de parar: vuelve la cinta. No llega al juego.")}
           {btn("sprint", "Esprintar en el juego", "El botón que pulsa el mando virtual cuando la cinta, de verdad, pasa de la velocidad de esprintar.")}
           <div className="ajuste">
             <div><h3>Cómo esprinta el juego</h3><p className="soft">Hay juegos en que se mantiene pulsado y otros en que se pulsa una vez para empezar y otra para acabar.</p></div>
@@ -169,6 +170,10 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
           <div className="ajuste">
             <div><h3>Cruceta arriba y abajo</h3><p className="soft">Con la cinta en marcha, sube o baja la velocidad a pasos. Mientras, no llegan al juego.</p></div>
             <button className={`go b ${c.buttons.dpadSpeed ? "si" : ""}`} role="switch" aria-checked={c.buttons.dpadSpeed} onClick={() => guarda({ ...c, buttons: { ...c.buttons, dpadSpeed: !c.buttons.dpadSpeed } })}>{c.buttons.dpadSpeed ? "Sí" : "No"}</button>
+          </div>
+          <div className="ajuste">
+            <div><h3>Pitar con manos libres</h3><p className="soft">Agudo al entrar y grave al volver a la cinta.</p></div>
+            <button className={`go b ${c.beep ? "si" : ""}`} role="switch" aria-checked={c.beep} onClick={() => guarda({ ...c, beep: !c.beep })}>{c.beep ? "Sí" : "No"}</button>
           </div>
           <p className="soft">El stick izquierdo es el acelerador: adelante arranca la cinta y sube la velocidad; atrás la baja y, al mínimo, el personaje se para. La cinta solo se para manteniendo el botón de parar. En combate, en un diálogo o a caballo, el mando pasa tal cual.</p>
         </div>

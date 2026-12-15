@@ -10,13 +10,13 @@ export type Game = { combat: boolean; dialog: boolean; mounted: boolean; speed: 
 export type Estado = {
   vivo: { real: Pad | null; fuente: string | null; virtualPad: Pad; virtualSlot: number | null; virtualError: string | null; belt: Belt | null; nota: string | null; ordenes: string[]; game: Game | null };
   enlace: { kfitness: boolean; cinta: boolean; guiada: boolean; belt: Belt | null; error: string | null };
-  motor: { mode: "walk" | "run"; paused: boolean; target: number; standing: boolean; free: boolean; fleeing: boolean; sprinting: boolean; real: number };
+  motor: { mode: "walk" | "run"; paused: boolean; target: number; standing: boolean; free: boolean; hands: boolean; fleeing: boolean; sprinting: boolean; real: number };
   sim: boolean;
 };
 export type Oculto = { instalado: boolean; activo: boolean; permitido: boolean; mando: boolean };
 export type Config = {
-  run: number; maxSpeed: number; maxIncline: number; slope: boolean; slopePart: number; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number;
-  buttons: { run: string; pause: string; dpadSpeed: boolean; sprint: string; sprintStyle: "hold" | "toggle" };
+  run: number; maxSpeed: number; maxIncline: number; slope: boolean; slopePart: number; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number; beep: boolean;
+  buttons: { run: string; pause: string; hands: string; dpadSpeed: boolean; sprint: string; sprintStyle: "hold" | "toggle" };
 };
 
 /** Los botones, con los valores de XInput, y los nombres de la configuración. */

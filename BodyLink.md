@@ -111,6 +111,8 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
   soltar, se queda. Atrás hasta el mínimo, el personaje se para. Tras soltar, atrás es andar hacia atrás.
 - **El botón central de Stadia**: un toque, el personaje quieto y la cinta al mínimo; mantenido, la cinta se para y el
   mando pasa tal cual. Otro toque sale de ahí.
+- **Manos libres** (el Asistente): el mando pasa tal cual y la cinta va al mínimo, para coger flores o andar por una casa.
+  Otro toque, o el botón central, vuelve a la cinta con el personaje quieto. Pita agudo al entrar y grave al salir.
 - **Combate, diálogo y a caballo** (lo cuenta el mod): el mando pasa tal cual y la cinta va al mínimo. Segundo y medio
   después de acabar, vuelve el modo cinta. Si el combate empieza **corriendo**, se sigue corriendo, para poder huir, hasta
   que acabe o se toque el botón.
@@ -267,7 +269,8 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
     (`[BodyLink] pos x y z c= d= m=`). BodyLink lee el final del log.
   - **La cuesta**: de cuánto sube la altura frente a lo que avanza en horizontal, suavizado sobre unos metros. Cuesta
     arriba, la cinta se inclina (hasta el máximo de BodyLink); cuesta abajo, a cero, porque la cinta no baja. Hecho: mira
-    los últimos 10 metros, y cambia como mucho cada 4 segundos y de punto en punto. Se inclina un tercio de lo del juego
+    los últimos 10 metros (con ellos calcula el plano del terreno) y hacia dónde va Henry, o hacia dónde mira si está quieto:
+    al darse la vuelta, la subida pasa a bajada. Cambia como mucho cada 4 segundos y de punto en punto. Se inclina un tercio de lo del juego
     (ajustable), porque sus cuestas son del 8 al 24 % a menudo. Lo que se cambie en la cinta se deshace: manda el juego.
     También en combate, en diálogos y a caballo.
   - **Los modos solos**: en combate o diálogo, pausa (cinta parada); a caballo, manda la bici.

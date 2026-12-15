@@ -6,7 +6,7 @@
 -- los temporizadores ni los avisos de UIAction llegan nunca (probado).
 -- Y lee de BodyLink el tope de velocidad del personaje (orden.lua, en la carpeta del mod), para que vaya con la cinta. Solo
 -- cambia eso (p_max_player_velocity), y lo devuelve a lo normal si BodyLink calla. Formato de cada línea:
---   [BodyLink] pos <x> <y> <z> c=<combate> d=<diálogo> m=<a caballo> t=<segundos>      (1 sí, 0 no, -1 no se sabe)
+--   [BodyLink] pos <x> <y> <z> c=<combate> d=<diálogo> m=<a caballo> h=<rumbo, en grados> t=<segundos>      (1 sí, 0 no, -1 no se sabe)
 -- Al empezar escribe también qué funciones del juego encuentra ([BodyLink] prueba ...), para saber qué se puede usar.
 
 BodyLink = BodyLink or {}
@@ -49,6 +49,13 @@ function BodyLink.Posicion(p)
   return nil
 end
 
+-- Hacia dónde mira, en grados: 0 hacia +x y 90 hacia +y. nil si no se puede saber.
+function BodyLink.Rumbo(p)
+  local ok, v = pcall(function() return p:GetDirectionVector(1) end)
+  if not ok or not v or (math.abs(v.x) + math.abs(v.y)) < 0.01 then return nil end
+  return math.deg(math.atan2(v.y, v.x))
+end
+
 function BodyLink.Mira()
   local p = player
   if p and not BodyLink.probado then BodyLink.Prueba() end
@@ -61,11 +68,14 @@ function BodyLink.Mira()
       local estado = c .. d .. m
       local a = BodyLink.ultima
       local lejos = not a or math.abs(pos.x - a.x) + math.abs(pos.y - a.y) + math.abs(pos.z - a.z) > BodyLink.paso
+      local h = BodyLink.Rumbo(p)
+      local giro = h and BodyLink.rumbo and math.abs((h - BodyLink.rumbo + 540) % 360 - 180) > 15
       BodyLink.callado = (BodyLink.callado or 0) + BodyLink.ms
-      if lejos or estado ~= BodyLink.estado or BodyLink.callado >= BodyLink.latido then
-        log(string.format("pos %.2f %.2f %.2f c=%d d=%d m=%d t=%.2f", pos.x, pos.y, pos.z, c, d, m, os.clock()))
+      if lejos or giro or estado ~= BodyLink.estado or BodyLink.callado >= BodyLink.latido then
+        log(string.format("pos %.2f %.2f %.2f c=%d d=%d m=%d%s t=%.2f", pos.x, pos.y, pos.z, c, d, m, h and string.format(" h=%.0f", h) or "", os.clock()))
         BodyLink.ultima = { x = pos.x, y = pos.y, z = pos.z }
         BodyLink.estado = estado
+        BodyLink.rumbo = h
         BodyLink.callado = 0
       end
     end

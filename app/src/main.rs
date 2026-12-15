@@ -117,6 +117,12 @@ fn bucle(handle: AppHandle) {
         if real.is_none() {
             vibrando = None;
         }
+        if let Some(entra) = out.beep.filter(|_| c.beep) {
+            // Tarda lo que dura: fuera del bucle.
+            std::thread::spawn(move || unsafe {
+                let _ = windows::Win32::System::Diagnostics::Debug::Beep(if entra { 1200 } else { 500 }, 120);
+            });
+        }
         faltan = faltan.max(out.rumble);
         if faltan > 0 && now >= siguiente {
             faltan -= 1;
