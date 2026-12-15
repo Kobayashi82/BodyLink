@@ -24,10 +24,22 @@ export default function Panel() {
   }, []);
   // Los botones, solo al mover el ratón.
   useEffect(() => {
-    let t = 0;
-    const mueve = () => (setRaton(true), clearTimeout(t), (t = window.setTimeout(() => (setRaton(false), setSeguro(false)), 3000)));
+    let t = 0, sitio = "";
+    const fuera = () => (clearTimeout(t), setRaton(false), setSeguro(false));
+    const mueve = (x: globalThis.PointerEvent) => {
+      // Con el ratón quieto encima, al redibujarse el panel también llega este aviso: solo cuenta si ha cambiado de sitio.
+      const aqui = `${x.screenX},${x.screenY}`;
+      if (aqui === sitio) return;
+      const primera = !sitio;
+      sitio = aqui;
+      if (primera) return;
+      setRaton(true);
+      clearTimeout(t);
+      t = window.setTimeout(fuera, 3000);
+    };
     addEventListener("pointermove", mueve);
-    return () => (removeEventListener("pointermove", mueve), clearTimeout(t));
+    document.documentElement.addEventListener("pointerleave", fuera);
+    return () => (removeEventListener("pointermove", mueve), document.documentElement.removeEventListener("pointerleave", fuera), clearTimeout(t));
   }, []);
   if (!e || !s) return null;
   const b = e.vivo.belt;
@@ -60,12 +72,12 @@ export default function Panel() {
             )}
           </>
         ) : <p className="p-nada">{e.vivo.abierto ? "En un menú, o sin el mod." : "No hay ningún juego abierto."}</p>}
+        <div className="p-botones">
+          <button className="go b" onClick={() => (seguro ? (void invoke("sesion_nueva"), setSeguro(false)) : setSeguro(true))}>{seguro ? "¿Poner todo a cero?" : "Empezar de cero"}</button>
+          <button className="go" onClick={cierra}>Cerrar</button>
+        </div>
         <dl><div><dt>Máxima tuya</dt><dd>{num(s.total.top)} km/h</dd></div></dl>
       </section>
-      <div className="p-botones">
-        <button className="go b" onClick={() => (seguro ? (void invoke("sesion_nueva"), setSeguro(false)) : setSeguro(true))}>{seguro ? "¿Poner todo a cero?" : "Empezar de cero"}</button>
-        <button className="go" onClick={cierra}>Cerrar</button>
-      </div>
     </div>
   );
 }

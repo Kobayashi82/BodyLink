@@ -34,6 +34,6 @@ body.en-panel{overflow:hidden;background:var(--deep)}
 .p-barra{height:calc(var(--u)*1.5);border-radius:99px;background:var(--deep);overflow:hidden;margin-top:calc(var(--u)*.4)}.p-barra i{display:block;height:100%;border-radius:99px;background:#b5e48c;transition:width .25s}
 .agotado .p-barra i{background:#ffd166}
 .p-juego dl{margin:auto 0 0;font-size:calc(var(--u)*1.5)}.p-juego dl div{display:flex;justify-content:space-between}.p-juego dt{color:var(--soft)}.p-juego dd{margin:0;font-weight:600}
-.p-botones{position:fixed;right:calc(var(--u)*2.4);top:calc(var(--u)*2.6);display:flex;gap:10px;transition:opacity .2s}.p-botones .go{font-size:18px;box-shadow:0 4px 16px #0005}.p-botones .go.b{background:var(--deep)}
-.panel:not(.sin-raton) .p-estado em{visibility:hidden}
+.p-botones{display:flex;flex-wrap:wrap;gap:calc(var(--u)*.6);margin-top:auto;transition:opacity .2s}.p-botones .go{flex:1;font-size:calc(var(--u)*1.1);padding:calc(var(--u)*.6);white-space:nowrap}
+.p-botones+dl{margin-top:0}
 .sin-raton .p-botones{opacity:0;pointer-events:none}
