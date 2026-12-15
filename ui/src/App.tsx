@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { Elegir } from "./Combo";
 import Mando from "./Mando";
-import { type Config, type Estado, FASES, invoke, NOMBRES, num, type JuegoConocido, type Oculto, type Tuning, useEstado } from "./api";
+import { type Config, type Estado, FASES, invoke, montado, NOMBRES, num, type JuegoConocido, type Oculto, type Tuning, useEstado } from "./api";
 
 type Vista = "estado" | "probar" | "mando" | "cinta" | "juegos" | "ajustes";
 const VISTAS: [Vista, string][] = [["estado", "Estado"], ["probar", "Probar"], ["mando", "Mando"], ["cinta", "Cinta"], ["juegos", "Juegos"], ["ajustes", "Ajustes"]];
@@ -74,7 +74,7 @@ function Juego({ e }: { e: Estado }) {
   const [l, setL] = useState<JuegoConocido[]>([]);
   useEffect(() => void invoke<JuegoConocido[]>("juegos").then(setL), []);
   const nombre = l.find((x) => x.id === e.vivo.abierto)?.name;
-  return <Luz ok={g ? true : null} titulo={nombre ?? "Ningún juego abierto"}>{!g ? (nombre ? "Abierto, pero no cuenta nada: está en un menú, o sin el mod." : "Se reconocen los de la pestaña Juegos; con los demás, se usan los ajustes generales.") : `${g.dialog ? "En un diálogo" : g.combat ? "En combate" : g.mounted ? "A caballo" : "Andando por ahí"}, a ${num(g.speed)} km/h, con una cuesta del ${num(g.slope, 0)} %${g.stamina !== null ? ` y el ${num(g.stamina * 100, 0)} % de aguante` : ""}.${e.motor.fleeing ? " Sigues corriendo: toca el botón de parar para pelear." : ""}`}</Luz>;
+  return <Luz ok={g ? true : null} titulo={nombre ?? "Ningún juego abierto"}>{!g ? (nombre ? "Abierto, pero no cuenta nada: está en un menú, o sin el mod." : "Se reconocen los de la pestaña Juegos; con los demás, se usan los ajustes generales.") : `${g.dialog ? "En un diálogo" : g.combat ? "En combate" : g.mounted ? montado(e.vivo.abierto) : "Andando por ahí"}, a ${num(g.speed)} km/h, con una cuesta del ${num(g.slope, 0)} %${g.stamina !== null ? ` y el ${num(g.stamina * 100, 0)} % de aguante` : ""}.${e.motor.fleeing ? " Sigues corriendo: toca el botón de parar para pelear." : ""}`}</Luz>;
 }
 
 /** Los dos mandos en directo y la cinta, de verdad o simulada. */
@@ -276,7 +276,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
             <div><h3>Cruceta arriba y abajo</h3><p className="soft">Con la cinta en marcha, sube o baja la velocidad a pasos. Mientras, no llegan al juego.</p></div>
             <button className={`go b ${c.buttons.dpadSpeed ? "si" : ""}`} role="switch" aria-checked={c.buttons.dpadSpeed} onClick={() => guarda({ ...c, buttons: { ...c.buttons, dpadSpeed: !c.buttons.dpadSpeed } })}>{c.buttons.dpadSpeed ? "Sí" : "No"}</button>
           </div>
-          <p className="soft">El stick izquierdo es el acelerador: adelante arranca la cinta y sube la velocidad; atrás la baja y, al mínimo, el personaje se para. La cinta solo se para manteniendo el botón de parar. En combate, en un diálogo o a caballo, el mando pasa tal cual.</p>
+          <p className="soft">El stick izquierdo es el acelerador: adelante arranca la cinta y sube la velocidad; atrás la baja y, mantenido un segundo, la deja al mínimo sin parar al personaje. Para pararlo, un toque del botón de parar; manteniéndolo, se para la cinta. En combate, en un diálogo, a caballo o en un vehículo, el mando pasa tal cual.</p>
         </div>
       ) : (
         <div className="ajustes">

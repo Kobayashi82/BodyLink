@@ -412,7 +412,7 @@ impl Motor {
             self.end_moving(&mut out, now, c, sprint);
             if self.free {
                 self.forward_since = None;
-                out.note = Some(if self.hands { "Manos libres: el mando pasa tal cual." } else { "Combate, diálogo o a caballo: el mando pasa tal cual." });
+                out.note = Some(if self.hands { "Manos libres: el mando pasa tal cual." } else { "Combate, diálogo, a caballo o en un vehículo: el mando pasa tal cual." });
             } else if let Some(x) = belt {
                 self.still(&mut out, now, forward, x.phase);
             }
@@ -485,7 +485,7 @@ impl Motor {
             self.sprint(&mut out, now, c, sprint, false);
             // El sprint y el salto a correr son del juego aquí: el mando, tal cual.
             out.pad.buttons = real.buttons & !ours;
-            out.note = Some(if self.hands { "Manos libres: el mando pasa tal cual y la cinta va al mínimo." } else { "Combate, diálogo o a caballo: el mando pasa tal cual y la cinta va al mínimo." });
+            out.note = Some(if self.hands { "Manos libres: el mando pasa tal cual y la cinta va al mínimo." } else { "Combate, diálogo, a caballo o en un vehículo: el mando pasa tal cual y la cinta va al mínimo." });
             return out;
         }
 

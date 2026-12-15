@@ -1,5 +1,5 @@
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { type Estado, invoke, type JuegoConocido, num, type Punto, type Sesion, useEstado } from "./api";
+import { type Estado, invoke, type JuegoConocido, montado, num, type Punto, type Sesion, useEstado } from "./api";
 
 /** Lo que se ve desde la cinta, a un par de metros: pocas cosas y grandes. */
 export default function Panel() {
@@ -96,7 +96,7 @@ function estado(e: Estado): { titulo: string; texto: string; clase: string } {
   if (b.phase === "countdown") return { titulo: "Preparado", texto: "La cinta arranca ya.", clase: "aviso" };
   if (b.phase === "stopping") return { titulo: "Frenando", texto: "No te bajes hasta que se pare.", clase: "aviso" };
   if (m.paused) return { titulo: "En pausa", texto: "Toca el botón central para volver.", clase: "quieto" };
-  const suelto = g?.combat ? "En combate" : g?.dialog ? "En un diálogo" : g?.mounted ? "A caballo" : "Mando normal";
+  const suelto = g?.combat ? "En combate" : g?.dialog ? "En un diálogo" : g?.mounted ? montado(e.vivo.abierto) : "Mando normal";
   if (b.phase !== "running") return { titulo: m.free && !m.hands ? suelto : "Cinta parada", texto: m.free ? "El mando va normal." : "Mantén el stick adelante para arrancar.", clase: "quieto" };
   if (m.hands) return { titulo: "Manos libres", texto: "El Asistente vuelve a la cinta.", clase: "libre" };
   if (m.free) return { titulo: suelto, texto: "Mando normal, cinta al mínimo.", clase: "libre" };

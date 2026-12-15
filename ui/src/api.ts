@@ -43,3 +43,6 @@ export function useEstado(ms: number) {
   }, [ms]);
   return e;
 }
+
+/** En qué va montado el personaje, según el juego abierto. */
+export const montado = (juego: string | null) => (juego === "ds" || juego === "ds2" ? "En un vehículo" : juego === "rdr2" ? "A caballo o en un carro" : "A caballo");
