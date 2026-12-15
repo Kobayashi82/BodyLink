@@ -96,6 +96,19 @@ Pantallas:
   un modo **sin cinta**, con una cinta simulada que tarda lo mismo que la de verdad, para probar desde la silla; y
   **Medir la cinta** (pasa de 3 a 6 km/h y apunta cuánto tarda).
 
+### Cambio decidido el 15-12-2026 (por hacer): el stick izquierdo, acelerador de la cinta
+
+Sustituye a lo de abajo donde choque:
+
+- **Adelante sube la velocidad y atrás la baja**, más deprisa cuanto más se empuja; al soltar, se queda. El juego sigue
+  recibiendo la velocidad real de la cinta, no el stick.
+- **BodyLink arranca la cinta**: con la cinta parada, mantener el stick adelante algo menos de un segundo la arranca
+  (no con la llave quitada; el mando vibra para avisar). El enlace de K-Fitness tendrá que aceptar `start`.
+- **Atrás hasta el mínimo, y seguir, la para.** Con la cinta parada, atrás pasa al juego: el personaje va hacia atrás.
+- **Correr**: pasar de la velocidad de correr hace esprintar solo; L3 queda como atajo a la de correr.
+- **La cuenta atrás de la cinta**: por comprobar si sale siempre al arrancar por FitShow (con el usuario delante y nadie
+  encima). Si no se puede quitar, se marca con vibraciones y el personaje anda cuando la cinta se mueve.
+
 ### Andar y correr: el juego sigue a la cinta
 
 El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las piernas, no a la del botón.
