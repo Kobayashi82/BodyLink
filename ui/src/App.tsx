@@ -186,12 +186,12 @@ function Juegos({ abierto }: { abierto: string | null }) {
         {paso("sprintAt", "Esprintar desde", 0.1, "km/h", "Desde aquí, el personaje esprinta (y gasta aguante).")}
         {paso("stickWalk", "Stick al andar", 0.05, "", "Lo que se inclina (de 0 a 1) para que ande. En Kingdom Come II, entre 0,35 y 0,7.", 2)}
         <div className="ajuste">
-          <div><h3>Botón de esprintar del juego</h3><p className="soft">El que pulsa el mando virtual al llegar a esa velocidad.</p></div>
-          <Elegir etiqueta="Botón de esprintar" valor={t.sprint} opciones={BOTONES} cambia={(x) => pon({ sprint: x })} />
+          <div><h3>Botón que pulsa BodyLink para esprintar</h3><p className="soft">Lo pulsa solo al llegar a esa velocidad; tú no tienes que hacer nada. Pon el que use el juego.</p></div>
+          <Elegir etiqueta="Botón que pulsa BodyLink para esprintar" valor={t.sprint} opciones={BOTONES} cambia={(x) => pon({ sprint: x })} />
         </div>
         <div className="ajuste">
-          <div><h3>Cómo esprinta</h3><p className="soft">Hay juegos en que se mantiene pulsado y otros en que se pulsa una vez para empezar y otra para acabar.</p></div>
-          <Elegir etiqueta="Cómo esprinta" valor={t.sprintStyle} opciones={[{ valor: "hold", texto: "Mantener pulsado" }, { valor: "toggle", texto: "Una pulsación" }]} cambia={(x) => pon({ sprintStyle: x as "hold" | "toggle" })} />
+          <div><h3>Cómo lo pulsa</h3><p className="soft">Según el juego: apretado mientras corres, o una vez para empezar y otra para acabar.</p></div>
+          <Elegir etiqueta="Cómo lo pulsa" valor={t.sprintStyle} opciones={[{ valor: "hold", texto: "Mantener pulsado" }, { valor: "toggle", texto: "Una pulsación" }]} cambia={(x) => pon({ sprintStyle: x as "hold" | "toggle" })} />
         </div>
         {j?.own && <button className="go b" onClick={() => manda({ ...c, games: sin })}>Volver a los de inicio</button>}
       </div>
