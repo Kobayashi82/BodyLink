@@ -137,7 +137,12 @@ fn bucle(handle: AppHandle) {
         }
         // Sin juego, el motor no ve la cinta: el mando pasa tal cual y no se le pide nada.
         let suya = belt.filter(|_| puerta != Gate::Off);
-        let out = app.motor.lock().unwrap().step(now, real.map(|r| r.1), suya, game, &c);
+        let andando = app.enlace.lock().unwrap().andando();
+        let out = {
+            let mut m = app.motor.lock().unwrap();
+            m.seen = andando;
+            m.step(now, real.map(|r| r.1), suya, game, &c)
+        };
         app.juego.pon_tope(out.character);
         if abierto.is_some() != jugando {
             jugando = !jugando;

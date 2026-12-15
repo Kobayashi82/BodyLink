@@ -173,8 +173,11 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
   los pone BodyLink**: K-Fitness solo recorta a lo que da la cinta.
 - Protocolo completo: `docs/enlace.md` del repo de K-Fitness. BodyLink avisa de cuándo se está jugando (`playing`): lo
   andado cuenta en K-Fitness en el plan, las calorías y el historial, y en la ruta solo si se marca en sus Ajustes → Cinta.
-- Las cámaras: K-Fitness ya saca los puntos y sabe si se está andando en la cinta; falta repartirlos por el enlace (`pose`,
-  `steps`), con el nombre, el sitio y la vista de cada cámara.
+- Las cámaras: K-Fitness manda por el enlace si alguien anda en la cinta (`steps`, desde el 15-12-2026). Decisión del
+  usuario: la velocidad y la marcha las pone la cinta; la cámara solo dice si anda en ella o está quieto en los laterales o
+  fuera. Si deja de verle andar, el personaje se para y la cinta va al mínimo, como un toque del botón central; luego manda
+  el stick (ajuste «Usar la cámara de la cinta», encendido). Tarda unos 2,5 s. Falta repartir los puntos (`pose`), con el
+  nombre, el sitio y la vista de cada cámara.
 
 ### Modos
 

@@ -29,6 +29,16 @@ pub struct Estado {
     pub belt: Option<Belt>,
     /// La última respuesta de error de K-Fitness.
     pub error: Option<String>,
+    /// Lo que ve la cámara de la cinta, si alguien anda en ella, y cuándo lo dijo (`ahora`).
+    pub camara: Option<bool>,
+    pub camara_at: i64,
+}
+
+impl Estado {
+    /// Lo de la cámara, si es reciente: llega con cada dato de la cinta en marcha.
+    pub fn andando(&self) -> Option<bool> {
+        self.camara.filter(|_| ahora() - self.camara_at < 3000)
+    }
 }
 
 #[derive(Deserialize)]
@@ -67,6 +77,7 @@ fn lee(handle: &AppHandle, linea: &str) {
                 e.belt = cinta(&d);
             }
         }
+        Some("steps") => (e.camara, e.camara_at) = (v["walking"].as_bool(), ahora()),
         Some("error") => e.error = v["error"].as_str().map(str::to_string),
         Some("ok") => {
             // La respuesta a `status`, que se pregunta cada poco: si K-Fitness lleva ahora una sesión guiada. No dice nada de

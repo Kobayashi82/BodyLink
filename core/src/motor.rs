@@ -156,6 +156,10 @@ pub struct Motor {
     /// Desde cuándo se tira del stick hacia atrás andando.
     #[serde(skip)]
     back_since: Option<i64>,
+    /// Lo que dice la cámara de la cinta (de K-Fitness): si se anda en ella. `None`: no hay, o no lo sabe.
+    pub seen: Option<bool>,
+    #[serde(skip)]
+    seen_was: Option<bool>,
     /// La última vez que el juego pedía el mando tal cual.
     #[serde(skip)]
     busy_at: i64,
@@ -202,7 +206,7 @@ impl Motor {
     pub fn new() -> Self {
         Self {
             mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, locked: false, jumped: false, recovered: (0.0, 0), ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
-            prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, trot_held: false, forward_since: None, button_since: None, back_since: None, busy_at: i64::MIN / 2, wait_release: false,
+            prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, trot_held: false, forward_since: None, button_since: None, back_since: None, seen: None, seen_was: None, busy_at: i64::MIN / 2, wait_release: false,
             cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
     }
@@ -434,6 +438,20 @@ impl Motor {
             }
         }
         self.real = if self.real < belt.speed { (self.real + c.belt_rate * dt).min(belt.speed) } else { (self.real - c.brake_rate * dt).max(belt.speed) };
+
+        // La cámara deja de verte andar (quieto en los laterales, o te has bajado): como un toque del botón central. Solo al
+        // cambiar: si luego se empuja el stick, manda el stick.
+        let seen = self.seen.filter(|_| c.camera);
+        if seen == Some(false) && self.seen_was != Some(false) && !self.standing && !self.free {
+            self.fleeing = false;
+            self.stand();
+            self.wait_release = true;
+            out.rumble = out.rumble.max(1);
+        }
+        self.seen_was = seen;
+        if seen == Some(false) && self.standing {
+            out.note = Some("La cámara no te ve andar en la cinta: el personaje espera.");
+        }
 
         if self.free {
             self.speed_order(&mut out, now, c, &belt, game, false, pressed & pause != 0);
@@ -927,6 +945,25 @@ mod tests {
         r.hold(50, 0, 0.0);
         r.hold(50, b::GUIDE, 0.0);
         assert!(!r.m.hands && !r.m.free && r.m.standing && !r.m.paused && !r.stopped());
+    }
+
+    #[test]
+    fn the_camera_stands_him_when_nobody_walks() {
+        let mut r = Rig::at(4.0);
+        r.m.seen = Some(true);
+        r.hold(500, 0, 0.0);
+        assert!(!r.m.standing);
+        r.m.seen = Some(false);
+        let (o, b) = r.hold(9000, 0, 0.0);
+        assert!(r.m.standing && b.speed == MIN && !r.stopped() && o.pad.ly == 0, "quieto y al mínimo, sin pararla");
+        r.hold(100, 0, 1.0);
+        r.hold(1500, 0, 1.0);
+        assert!(!r.m.standing, "aunque la cámara siga sin verle, el stick manda");
+        let mut r = Rig::at(4.0);
+        r.c.camera = false;
+        r.m.seen = Some(false);
+        r.hold(2000, 0, 0.0);
+        assert!(!r.m.standing, "sin el ajuste, la cámara no cuenta");
     }
 
     #[test]
