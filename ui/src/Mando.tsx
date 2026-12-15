@@ -37,6 +37,9 @@ export default function Mando({ p, titulo, apagado }: { p: Pad | null; titulo: s
         </g>
         <rect x="170" y="96" width="22" height="12" rx="6" className={`chico ${on(B.VIEW)}`} />
         <rect x="208" y="96" width="22" height="12" rx="6" className={`chico ${on(B.MENU)}`} />
+        <circle cx="200" cy="72" r="9" className={`chico ${on(B.GUIDE)}`} />
+        <rect x="176" y="122" width="16" height="10" rx="5" className={`chico ${on(B.ASSIST)}`}><title>Asistente</title></rect>
+        <rect x="208" y="122" width="16" height="10" rx="5" className={`chico ${on(B.CAPTURE)}`}><title>Captura</title></rect>
         {boton(305, 135, B.A, "A", "#6cc04a")}
         {boton(330, 110, B.B, "B", "#e0533d")}
         {boton(280, 110, B.X, "X", "#3c8de0")}

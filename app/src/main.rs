@@ -5,6 +5,7 @@
 
 mod enlace;
 mod mandos;
+mod stadia;
 
 use std::{
     path::PathBuf,
@@ -27,8 +28,6 @@ pub fn ahora() -> i64 {
 const HZ: u64 = 100;
 /// Cuánto vibra el mando real al llegar a correr.
 const VIBRA: i64 = 250;
-/// El programa que hace pasar el mando de Stadia por uno de Xbox.
-const STADIA: &str = r"D:\Programas\Utilidades\GamePad\Stadia.exe";
 
 pub struct App {
     config: Mutex<Config>,
@@ -45,7 +44,8 @@ pub struct App {
 #[serde(rename_all = "camelCase")]
 struct Vivo {
     real: Option<Pad>,
-    real_slot: Option<u32>,
+    /// De dónde sale: «Stadia» (leído directamente) o «XInput 2».
+    fuente: Option<String>,
     virtual_pad: Pad,
     virtual_slot: Option<u32>,
     virtual_error: Option<String>,
@@ -66,8 +66,10 @@ fn guarda(app: &App) -> Result<(), String> {
 fn bucle(handle: AppHandle) {
     let app = handle.state::<App>();
     let mut virt = mandos::Virtual::conecta();
+    let stadia = stadia::Stadia::arranca();
     let mut vibra_hasta = 0;
-    let mut vibrando: Option<u32> = None;
+    // Qué mando está vibrando: `None`, el de Stadia; `Some(n)`, el XInput n.
+    let mut vibrando: Option<Option<u32>> = None;
     loop {
         let t = Instant::now();
         let now = ahora();
@@ -75,8 +77,13 @@ fn bucle(handle: AppHandle) {
             v.busca_slot();
         }
         let slot_virtual = virt.as_ref().ok().and_then(|v| v.slot);
-        // Hasta saber cuál es el virtual, no se lee ninguno: podría leerse a sí mismo.
-        let real = if virt.is_ok() && slot_virtual.is_none() { None } else { mandos::real(slot_virtual) };
+        // Primero el de Stadia, leído directamente. Si no, el primer mando XInput que no sea el virtual; hasta saber cuál
+        // es el virtual, ninguno: podría leerse a sí mismo.
+        let real: Option<(Option<u32>, Pad)> = match stadia.pad() {
+            Some(p) => Some((None, p)),
+            None if virt.is_ok() && slot_virtual.is_none() => None,
+            None => mandos::real(slot_virtual).map(|(i, p)| (Some(i), p)),
+        };
         let c = app.config.lock().unwrap().clone();
         let belt = match app.sim.lock().unwrap().as_mut() {
             Some(s) => Some(s.tick(now)),
@@ -104,17 +111,23 @@ fn bucle(handle: AppHandle) {
             }
         }
         if out.rumble && let Some((slot, _)) = real {
-            mandos::vibra(slot, 45000);
+            match slot {
+                Some(i) => mandos::vibra(i, 45000),
+                None => stadia.vibra(180),
+            }
             (vibra_hasta, vibrando) = (now + VIBRA, Some(slot));
         }
         if let Some(slot) = vibrando.filter(|_| now >= vibra_hasta) {
-            mandos::vibra(slot, 0);
+            match slot {
+                Some(i) => mandos::vibra(i, 0),
+                None => stadia.vibra(0),
+            }
             vibrando = None;
         }
         {
             let mut v = app.vivo.lock().unwrap();
             v.real = real.map(|r| r.1);
-            v.real_slot = real.map(|r| r.0);
+            v.fuente = real.map(|r| r.0.map_or("Stadia, leído directamente".to_string(), |i| format!("XInput {}", i + 1)));
             v.virtual_pad = out.pad;
             v.virtual_slot = slot_virtual;
             v.virtual_error = error;
@@ -138,7 +151,7 @@ fn estado(app: tauri::State<App>) -> Value {
     let e = app.enlace.lock().unwrap().clone();
     let m = app.motor.lock().unwrap().clone();
     let sim = app.sim.lock().unwrap().is_some();
-    json!({ "vivo": *v, "enlace": e, "motor": m, "sim": sim, "stadia": std::path::Path::new(STADIA).exists() })
+    json!({ "vivo": *v, "enlace": e, "motor": m, "sim": sim })
 }
 
 #[tauri::command]
@@ -184,11 +197,6 @@ fn mide(app: tauri::State<App>) -> Result<(), String> {
     if app.motor.lock().unwrap().measure(ahora()) { Ok(()) } else { Err("la cinta tiene que estar en marcha, y sin pausa".into()) }
 }
 
-#[tauri::command]
-fn abre_stadia() -> Result<(), String> {
-    std::process::Command::new(STADIA).spawn().map(|_| ()).map_err(|e| format!("no se ha podido abrir: {e}"))
-}
-
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -210,7 +218,7 @@ fn main() {
             std::thread::spawn(move || bucle(h));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, pausa, simula, boton_sim, mide, abre_stadia])
+        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, pausa, simula, boton_sim, mide])
         .run(tauri::generate_context!())
         .expect("no se ha podido abrir BodyLink");
 }

@@ -50,7 +50,7 @@ impl Default for Config {
 
 impl Default for Buttons {
     fn default() -> Self {
-        Self { run: "L3".into(), pause: "View".into(), dpad_speed: true, sprint: "L3".into(), sprint_style: "hold".into() }
+        Self { run: "L3".into(), pause: "Asistente".into(), dpad_speed: true, sprint: "L3".into(), sprint_style: "hold".into() }
     }
 }
 

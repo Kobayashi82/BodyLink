@@ -12,7 +12,7 @@ pub fn real(virtual_slot: Option<u32>) -> Option<(u32, Pad)> {
         // 0 es ERROR_SUCCESS: está conectado.
         (unsafe { XInputGetState(i, &mut s) } == 0).then(|| {
             let g = s.Gamepad;
-            (i, Pad { buttons: g.wButtons.0, lt: g.bLeftTrigger, rt: g.bRightTrigger, lx: g.sThumbLX, ly: g.sThumbLY, rx: g.sThumbRX, ry: g.sThumbRY })
+            (i, Pad { buttons: g.wButtons.0 as u32, lt: g.bLeftTrigger, rt: g.bRightTrigger, lx: g.sThumbLX, ly: g.sThumbLY, rx: g.sThumbRX, ry: g.sThumbRY })
         })
     })
 }
@@ -47,7 +47,8 @@ impl Virtual {
     }
 
     pub fn manda(&mut self, p: &Pad) -> Result<(), String> {
-        let g = XGamepad { buttons: XButtons(p.buttons), left_trigger: p.lt, right_trigger: p.rt, thumb_lx: p.lx, thumb_ly: p.ly, thumb_rx: p.rx, thumb_ry: p.ry };
+        // Lo que no tiene un mando de Xbox (los botones de Stadia) no llega al juego.
+        let g = XGamepad { buttons: XButtons((p.buttons & bodylink_core::pad::b::XBOX) as u16), left_trigger: p.lt, right_trigger: p.rt, thumb_lx: p.lx, thumb_ly: p.ly, thumb_rx: p.rx, thumb_ry: p.ry };
         self.mando.update(&g).map_err(|e| e.to_string())
     }
 }

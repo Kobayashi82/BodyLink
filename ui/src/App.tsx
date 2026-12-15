@@ -46,7 +46,7 @@ function Resumen({ e, ir }: { e: Estado; ir: (v: Vista) => void }) {
       <div className="luces">
         <Luz ok={e.sim ? null : k.kfitness} titulo="K-Fitness">{e.sim ? "No hace falta: estás con la cinta simulada." : k.kfitness ? "Conectado al enlace." : "No responde. Ábrelo: es el que tiene la cinta."}</Luz>
         <Luz ok={e.sim ? true : k.cinta} titulo="Cinta">{e.sim ? "La simulada, en Probar." : !k.kfitness ? "Sin K-Fitness no se sabe." : k.cinta ? `${FASES[b?.phase ?? "idle"]}${b ? `, ${num(b.speed)} km/h` : ""}.` : "K-Fitness no la ve: ¿está encendida?"}</Luz>
-        <Luz ok={!!v.real} titulo="Mando real">{v.real ? `Conectado (XInput ${v.realSlot! + 1}).` : e.stadia ? <>No se ve ninguno. Si es el de Stadia, <button className="enlace" onClick={() => invoke("abre_stadia")}>abre su programa</button>.</> : "No se ve ninguno."}</Luz>
+        <Luz ok={!!v.real} titulo="Mando real">{v.real ? `Conectado: ${v.fuente}.` : "No se ve ninguno. El de Stadia se lee directamente: enciéndelo (botón Stadia)."}</Luz>
         <Luz ok={!v.virtualError} titulo="Mando virtual">{v.virtualError ?? `Listo${v.virtualSlot !== null ? ` (XInput ${v.virtualSlot + 1})` : ""}. Es el que debe usar el juego.`}</Luz>
         <Luz ok={null} titulo="Ocultar el mando real (HidHide)">Sin instalar. Hace falta para jugar, para que el juego no vea dos mandos. Para probar aquí, no.</Luz>
       </div>
@@ -113,7 +113,7 @@ function Probar({ e }: { e: Estado }) {
           <li>Al moverse, sube sola a la velocidad de andar y el stick izquierdo del virtual se inclina según la velocidad.</li>
           <li>Pulsa el stick izquierdo (L3) del mando real: la cinta sube a la de correr y el sprint del virtual solo se enciende al llegar. El mando vibra entonces.</li>
           <li>Cruceta arriba y abajo: la velocidad de andar. Tira del stick hacia atrás: la cinta se para.</li>
-          <li>El botón View es la pausa: para la cinta y deja pasar el mando tal cual.</li>
+          <li>El botón del Asistente (el de Stadia, que ningún juego usa) es la pausa: para la cinta y deja pasar el mando tal cual.</li>
         </ol>
       </div>
     </>

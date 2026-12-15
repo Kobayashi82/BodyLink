@@ -69,7 +69,7 @@ pub struct Motor {
     #[serde(skip)]
     measure: Option<Measure>,
     #[serde(skip)]
-    prev: u16,
+    prev: u32,
     #[serde(skip)]
     moving: bool,
     #[serde(skip)]
@@ -244,7 +244,7 @@ impl Motor {
     }
 
     /// Esprintar en el juego: lo pide `on`. Al empezar, el mando real vibra.
-    fn sprint(&mut self, out: &mut Output, now: i64, c: &Config, sprint: u16, on: bool) {
+    fn sprint(&mut self, out: &mut Output, now: i64, c: &Config, sprint: u32, on: bool) {
         // El botón de esprintar del juego lo pone BodyLink, no el mando real.
         out.pad.buttons &= !sprint;
         if on != self.sprinting {
@@ -259,7 +259,7 @@ impl Motor {
     }
 
     /// La cinta ya no está andando: se suelta todo lo de andar enseguida.
-    fn end_moving(&mut self, out: &mut Output, now: i64, c: &Config, sprint: u16) {
+    fn end_moving(&mut self, out: &mut Output, now: i64, c: &Config, sprint: u32) {
         if self.moving || self.sprinting {
             self.moving = false;
             self.mode = Mode::Walk;
@@ -314,7 +314,7 @@ mod tests {
     fn belt(phase: Phase, speed: f64, at: i64) -> Option<Belt> {
         Some(Belt { phase, speed, at, ..Belt::default() })
     }
-    fn pad(buttons: u16, ly: f64) -> Option<Pad> {
+    fn pad(buttons: u32, ly: f64) -> Option<Pad> {
         Some(Pad { buttons, ly: axis(ly), ..Pad::default() })
     }
     fn sets(o: &Output) -> Vec<f64> {
@@ -388,7 +388,7 @@ mod tests {
         assert_eq!(o.pad.ly, 0);
         let mut m = Motor::new(&c);
         m.step(0, pad(0, 0.0), belt(Phase::Running, 4.0, 0), &c);
-        let o = m.step(100, pad(b::BACK | b::A, 0.3), belt(Phase::Running, 4.0, 100), &c);
+        let o = m.step(100, pad(b::ASSIST | b::A, 0.3), belt(Phase::Running, 4.0, 100), &c);
         assert!(m.paused && o.orders.contains(&Order::Stop));
         assert_eq!((o.pad.buttons, o.pad.ly), (b::A, axis(0.3)), "en pausa, tal cual, sin el botón de pausa");
     }
