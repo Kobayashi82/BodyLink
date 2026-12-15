@@ -81,6 +81,17 @@ Proyecto separado de **K-Fitness**. Primer objetivo: **Kingdom Come: Deliverance
 - **Manda la cinta** (velocidad real → stick), no al revés: la cinta tarda segundos en acelerar y el personaje no.
 - Botón de correr: sube la cinta por FTMS (si acepta control) y el sprint se activa cuando la velocidad real pasa el umbral.
 
+### Conexión con K-Fitness
+
+- **K-Fitness tiene la única conexión** con la cinta (y, cuando los haya, con el ESP32 de la bici y las cámaras). BodyLink
+  no se conecta a la cinta por Bluetooth: habla con K-Fitness.
+- Enlace local en `127.0.0.1:7111`, una línea de JSON por mensaje. K-Fitness manda `hello` y los datos de la cinta (fase,
+  velocidad, inclinación, metros, segundos, unas dos veces por segundo). BodyLink pide `set` (velocidad o inclinación) y
+  `stop`. **Arrancar, nunca**: la cinta la arranca quien está encima.
+- Protocolo completo: `docs/enlace.md` del repo de K-Fitness. Lo que se anda jugando cuenta en K-Fitness (plan, ruta e
+  historial).
+- Las cámaras: la app de los móviles manda los puntos a K-Fitness, que los reparte por el mismo enlace (`pose`, `steps`).
+
 ### Modos
 
 - **Modo pausa**: botón para combate, diálogos e inventario. Para la cinta y devuelve el control total al mando.
@@ -309,4 +320,4 @@ Son avisos para tener en cuenta antes de programar.
 - **La bici no tiene Bluetooth:** necesita el sensor de cadencia (CSC, o imán + reed switch + ESP32).
 - **El combate, lo último:** es la parte más difícil. Con los pasos 1 a 3 de la hoja de ruta ya hay algo jugable.
 
-**Primer prototipo:** leer la velocidad de la cinta y mover el stick del mando virtual en KCD. Nada más.
+**Primer prototipo:** leer la velocidad de la cinta (del enlace de K-Fitness) y mover el stick del mando virtual en KCD. Nada más.
