@@ -111,7 +111,7 @@ function Probar({ e }: { e: Estado }) {
       <div className="bloque">
         <h2>Cómo probarlo</h2>
         <ol>
-          <li>Pulsa «Usar una simulada» y mantén el stick izquierdo adelante casi un segundo: la cinta arranca, con su cuenta atrás. El mando vibra.</li>
+          <li>Pulsa «Usar una simulada» y mantén el stick izquierdo adelante casi un segundo: la cinta arranca, con su cuenta atrás. El mando vibra (el de Stadia por Bluetooth, no: Windows no le deja).</li>
           <li>Al moverse, sube sola a la velocidad de andar. Con el stick, adelante sube y atrás baja; al soltarlo, se queda.</li>
           <li>Al pasar de la velocidad de esprintar, el sprint del virtual se enciende solo. Pulsar el stick (L3) salta a la de correr, y otra vez vuelve.</li>
           <li>Atrás hasta el mínimo, y seguir: la cinta se para. Suelta, tira otra vez atrás, y el personaje anda hacia atrás.</li>

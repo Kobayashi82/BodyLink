@@ -2,6 +2,8 @@
 --
 -- Cada cuarto de segundo escribe en kcd.log una línea con la posición del personaje y su estado, que el programa
 -- BodyLink lee para poner la cuesta de la cinta según el terreno y pasar a pausa en combate, diálogos o a caballo.
+-- El juego ejecuta scripts/mods/<id del mod>.lua al final, con todo montado. Lo de Scripts/Startup corre antes, y ahí ni
+-- los temporizadores ni los avisos de UIAction llegan nunca (probado).
 -- No cambia nada del juego. Formato de cada línea:
 --   [BodyLink] pos <x> <y> <z> c=<combate> d=<diálogo> m=<a caballo>      (1 sí, 0 no, -1 no se sabe)
 -- Al empezar escribe también qué funciones del juego encuentra ([BodyLink] prueba ...), para saber qué se puede usar.
@@ -46,7 +48,7 @@ function BodyLink.Posicion(p)
   return nil
 end
 
-function BodyLink.Vuelta()
+function BodyLink.Mira()
   local p = player
   if p and not BodyLink.probado then BodyLink.Prueba() end
   if p then
@@ -67,17 +69,34 @@ function BodyLink.Vuelta()
       end
     end
   end
-  BodyLink.timer = Script.SetTimer(BodyLink.ms, BodyLink.Vuelta)
+end
+
+-- Cada vuelta programa la siguiente.
+function BodyLink.Vuelta()
+  BodyLink.timer = Script.SetTimerForFunction(BodyLink.ms, "BodyLink.Vuelta")
+  local ok, e = pcall(BodyLink.Mira)
+  if not ok and e ~= BodyLink.fallo then
+    BodyLink.fallo = e
+    log("error " .. tostring(e))
+  end
 end
 
 -- Para volver a empezar a mano desde la consola, si algún día se para.
 System.AddCCommand("bodylink_start", "BodyLink.Empieza()", "BodyLink: vuelve a escribir la posicion en kcd.log")
 
-function BodyLink.Empieza()
-  if BodyLink.timer then pcall(function() Script.KillTimer(BodyLink.timer) end) end
-  BodyLink.probado = false
-  log("empieza")
+function BodyLink.Empieza(motivo)
+  if BodyLink.timer then pcall(Script.KillTimer, BodyLink.timer) end
+  BodyLink.probado, BodyLink.ultima, BodyLink.estado, BodyLink.fallo = false, nil, nil, nil
+  log("empieza (" .. tostring(motivo or "a mano") .. ")")
   BodyLink.Vuelta()
 end
 
-BodyLink.Empieza()
+-- Al cargar una partida se pierden los temporizadores: se empieza cuando el juego avisa de que ya se puede jugar.
+function BodyLink:OnGameplayStarted()
+  BodyLink.Empieza("partida")
+end
+
+local ok, e = pcall(function()
+  UIAction.RegisterEventSystemListener(BodyLink, "System", "OnGameplayStarted", "OnGameplayStarted")
+end)
+log("cargado, aviso de partida=" .. tostring(ok) .. (ok and "" or " " .. tostring(e)))

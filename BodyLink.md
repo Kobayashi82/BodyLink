@@ -103,7 +103,8 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 - **Arrancar**: con la cinta parada, mantener el stick adelante casi un segundo. No con la llave quitada (dos vibraciones)
   ni en modo pausa. La cuenta atrás de la cinta sale siempre (unos 3 segundos; probado de cuatro formas el 15-12-2026):
   el mando vibra cada segundo y otra vez al moverse. Tirar hacia atrás en la cuenta atrás la cancela. Sale a 0,8 km/h y
-  sube sola a la velocidad de andar.
+  sube sola a la velocidad de andar. El mando de Stadia por Bluetooth no vibra en Windows; por cable, sí.
+- **La vibración del juego** llega al mando virtual, y BodyLink la pasa al real.
 - **Acelerar y frenar**: adelante sube la velocidad y atrás la baja, más deprisa cuanto más se empuja; al soltar, se
   queda. Lo pedido no se aleja más de 1 km/h de lo que marca la cinta, para que al soltar no siga cambiando sola.
 - **Parar**: atrás hasta el mínimo, y seguir medio segundo. De golpe, con la pausa.
@@ -246,16 +247,17 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
   antes de empezar: `Saved Games\kingdomcome2 - copia antes de BodyLink 2026-12-15`.
 - **El mod de BodyLink** (`mods/kcd2/bodylink`; se empaqueta e instala con `python scripts/mod_kcd2.py --instalar`):
   - Los mods Lua funcionan sin cargador: `Mods/<nombre>/mod.manifest` y `Data/<nombre>.pak` (un zip sin comprimir) con
-    el script en `Scripts/Startup/`.
+    el script en `Scripts/Mods/<id del mod>.lua`, que el juego ejecuta al final. En `Scripts/Startup/` corre demasiado
+    pronto: ni los temporizadores ni los avisos llegan nunca.
   - Cada cuarto de segundo escribe en `kcd.log` la posición del personaje y si está en combate, en diálogo o a caballo
     (`[BodyLink] pos x y z c= d= m=`). BodyLink lee el final del log.
   - **La cuesta**: de cuánto sube la altura frente a lo que avanza en horizontal, suavizado sobre unos metros. Cuesta
     arriba, la cinta se inclina (hasta el máximo de BodyLink); cuesta abajo, a cero, porque la cinta no baja.
   - **Los modos solos**: en combate o diálogo, pausa (cinta parada); a caballo, manda la bici.
-  - Funciones del juego que usa (de la lista de ScriptBind de KCD2): `Script.SetTimer`, `System.LogAlways`, `GetPos`,
-    `soul:IsInCombatDanger()`, `human:IsInDialog()`, `human:IsMounted()`. Por comprobar en el juego: que exista
-    `player`, que `kcd.log` se escriba al momento y que el temporizador siga tras cargar partida. La primera versión
-    escribe al empezar qué encuentra (`[BodyLink] prueba ...`).
+  - Funciones del juego que usa (de la lista de ScriptBind de KCD2): `Script.SetTimerForFunction`, `System.LogAlways`, `GetPos`,
+    `soul:IsInCombatDanger()`, `human:IsInDialog()`, `human:IsMounted()`. Al cargar partida se pierden los
+    temporizadores: se empieza con el aviso `OnGameplayStarted`. **Probado en el juego el 15-12-2026**: la posición sale al
+    momento, cuatro veces por segundo. Falta ver cambiar combate, diálogo y a caballo.
 
 ### Bici estática como caballo (también KCD)
 

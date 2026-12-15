@@ -1,6 +1,8 @@
 //! El mando real, por XInput, y el virtual, con ViGEmBus: el único que debe ver el juego (el real se le oculta con
 //! HidHide).
 
+use std::sync::{Arc, Mutex};
+
 use bodylink_core::pad::Pad;
 use vigem_client::{Client, TargetId, XButtons, XGamepad, Xbox360Wired};
 use windows::Win32::UI::Input::XboxController::{XINPUT_STATE, XINPUT_VIBRATION, XInputGetState, XInputSetState};
@@ -17,8 +19,9 @@ pub fn real(virtual_slot: Option<u32>) -> Option<(u32, Pad)> {
     })
 }
 
-pub fn vibra(slot: u32, fuerza: u16) {
-    let v = XINPUT_VIBRATION { wLeftMotorSpeed: fuerza, wRightMotorSpeed: fuerza };
+/// Los dos motores, el grande y el pequeño, de 0 a 255.
+pub fn vibra(slot: u32, (grande, chico): (u8, u8)) {
+    let v = XINPUT_VIBRATION { wLeftMotorSpeed: grande as u16 * 257, wRightMotorSpeed: chico as u16 * 257 };
     unsafe { XInputSetState(slot, &v) };
 }
 
@@ -26,6 +29,8 @@ pub struct Virtual {
     mando: Xbox360Wired<Client>,
     /// En qué hueco de XInput ha caído, para no leerlo como si fuera el real.
     pub slot: Option<u32>,
+    /// Lo que pide vibrar el juego: el motor grande y el pequeño.
+    juego: Arc<Mutex<(u8, u8)>>,
 }
 
 impl Virtual {
@@ -34,7 +39,13 @@ impl Virtual {
         let mut mando = Xbox360Wired::new(client, TargetId::XBOX360_WIRED);
         mando.plugin().map_err(|e| format!("no se ha podido crear el mando virtual: {e}"))?;
         mando.wait_ready().map_err(|e| format!("el mando virtual no responde: {e}"))?;
-        let mut v = Self { mando, slot: None };
+        let juego = Arc::new(Mutex::new((0, 0)));
+        // Sin esto se juega igual, solo que sin vibración.
+        if let Ok(avisos) = mando.request_notification() {
+            let j = juego.clone();
+            avisos.spawn_thread(move |_, n| *j.lock().unwrap() = (n.large_motor, n.small_motor));
+        }
+        let mut v = Self { mando, slot: None, juego };
         v.busca_slot();
         Ok(v)
     }
@@ -44,6 +55,10 @@ impl Virtual {
         if self.slot.is_none() {
             self.slot = self.mando.get_user_index().ok();
         }
+    }
+
+    pub fn vibra_juego(&self) -> (u8, u8) {
+        *self.juego.lock().unwrap()
     }
 
     pub fn manda(&mut self, p: &Pad) -> Result<(), String> {

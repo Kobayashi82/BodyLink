@@ -4,7 +4,8 @@
 //!
 //! El formato es el de 71/stadiacontroller, comprobado con el mando del usuario: informe 3 de 11 bytes; byte 1, la
 //! cruceta (0 arriba y en el sentido del reloj, 8 suelta); bytes 2 y 3, botones; 4 a 7, sticks (0x80 en el centro);
-//! 8 y 9, gatillos. Vibrar: informe 5 con el motor grande dos veces y el pequeño dos veces.
+//! 8 y 9, gatillos. Vibrar: informe 5 con el motor grande dos veces y el pequeño dos veces; pero por Bluetooth, en
+//! Windows, no vibra (límite conocido de Windows con este mando): por cable, sí.
 
 use std::{
     sync::{Arc, Mutex},
@@ -42,8 +43,8 @@ impl Stadia {
         self.0.lock().unwrap().pad
     }
 
-    pub fn vibra(&self, fuerza: u8) {
-        self.0.lock().unwrap().vibra = Some((fuerza, fuerza));
+    pub fn vibra(&self, motores: (u8, u8)) {
+        self.0.lock().unwrap().vibra = Some(motores);
     }
 
     fn hilo(&self) {

@@ -11,8 +11,8 @@ with a treadmill, an exercise bike, cameras and sensors.
 
 </div>
 
-> **In development.** There is a program now: the virtual gamepad follows a simulated treadmill and passes the real
-> gamepad through. Still to test with the real treadmill and a game.
+> **In development.** You can already walk: the stick starts and speeds up the treadmill, and the character in Kingdom Come:
+> Deliverance II walks with it. The terrain slope, the cameras and the bike are still to come.
 
 When you walk on the treadmill, the character walks; when you stop, it stops. The camera and the buttons stay on the gamepad, and the scenery is the game world. The first target is **Kingdom Come: Deliverance II**.
 
@@ -52,7 +52,7 @@ Build with `npm run tauri build` (Rust and Node); the executable ends up in `bin
 ## Roadmap
 
 - [x] Treadmill test: read the speed over Bluetooth and see if it accepts commands
-- [ ] Virtual gamepad that moves forward with the treadmill (done with the simulated one; the real one is next)
+- [x] Virtual gamepad that moves forward with the treadmill, with the stick as its throttle
 - [ ] Kingdom Come: Deliverance II, walking, with the terrain slope on the treadmill
 - [ ] Side camera to detect steps
 - [ ] Mod to switch modes automatically

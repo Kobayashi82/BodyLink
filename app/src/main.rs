@@ -53,6 +53,8 @@ struct Vivo {
     virtual_error: Option<String>,
     belt: Option<Belt>,
     nota: Option<String>,
+    /// Lo que pide vibrar el juego: motor grande y pequeño.
+    vibra_juego: (u8, u8),
     ordenes: Vec<String>,
 }
 
@@ -72,8 +74,8 @@ fn bucle(handle: AppHandle) {
     let mut vibra_hasta = 0;
     // Las que faltan por empezar, y desde cuándo puede la siguiente.
     let (mut faltan, mut siguiente) = (0u8, 0i64);
-    // Qué mando está vibrando: `None`, el de Stadia; `Some(n)`, el XInput n.
-    let mut vibrando: Option<Option<u32>> = None;
+    // Lo último mandado, y a cuál: `None`, el de Stadia; `Some(n)`, el XInput n.
+    let mut vibrando: Option<(Option<u32>, (u8, u8))> = None;
     loop {
         let t = Instant::now();
         let now = ahora();
@@ -114,21 +116,23 @@ fn bucle(handle: AppHandle) {
                 }
             }
         }
-        faltan = faltan.max(out.rumble);
-        if faltan > 0 && now >= siguiente && let Some((slot, _)) = real {
-            match slot {
-                Some(i) => mandos::vibra(i, 45000),
-                None => stadia.vibra(180),
-            }
-            faltan -= 1;
-            (vibra_hasta, siguiente, vibrando) = (now + VIBRA, now + VIBRA + ENTRE, Some(slot));
-        }
-        if let Some(slot) = vibrando.filter(|_| now >= vibra_hasta) {
-            match slot {
-                Some(i) => mandos::vibra(i, 0),
-                None => stadia.vibra(0),
-            }
+        if real.is_none() {
             vibrando = None;
+        }
+        faltan = faltan.max(out.rumble);
+        if faltan > 0 && now >= siguiente {
+            faltan -= 1;
+            (vibra_hasta, siguiente) = (now + VIBRA, now + VIBRA + ENTRE);
+        }
+        // Los avisos de BodyLink, por encima de lo que vibre el juego. Solo se manda cuando cambia algo.
+        let juego = virt.as_ref().map_or((0, 0), |v| v.vibra_juego());
+        let quiere = if now < vibra_hasta { (180, 180) } else { juego };
+        if let Some((slot, _)) = real && vibrando != Some((slot, quiere)) {
+            match slot {
+                Some(i) => mandos::vibra(i, quiere),
+                None => stadia.vibra(quiere),
+            }
+            vibrando = Some((slot, quiere));
         }
         {
             let mut v = app.vivo.lock().unwrap();
@@ -137,6 +141,7 @@ fn bucle(handle: AppHandle) {
             v.virtual_pad = out.pad;
             v.virtual_slot = slot_virtual;
             v.virtual_error = error;
+            v.vibra_juego = juego;
             v.belt = belt;
             v.nota = out.note.map(str::to_string);
             for o in &out.orders {

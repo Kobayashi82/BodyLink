@@ -11,8 +11,8 @@ con una cinta de andar, una bici estática, cámaras y sensores.
 
 </div>
 
-> **En desarrollo.** Ya hay programa: el mando virtual sigue a una cinta simulada y deja pasar el mando real. Falta
-> probarlo con la cinta de verdad y con un juego.
+> **En desarrollo.** Ya se puede andar: el stick arranca y acelera la cinta, y el personaje de Kingdom Come: Deliverance II
+> anda con ella. Falta la cuesta del terreno, las cámaras y la bici.
 
 Al andar en la cinta, el personaje anda; al pararse, se para. La cámara y los botones siguen en el mando, y el paisaje es el mundo del juego. El primer objetivo es **Kingdom Come: Deliverance II**.
 
@@ -52,7 +52,7 @@ Se compila con `npm run tauri build` (Rust y Node); el ejecutable queda en `bin`
 ## Hoja de ruta
 
 - [x] Prueba de la cinta: leer la velocidad por Bluetooth y ver si acepta órdenes
-- [ ] Mando virtual con el avance según la cinta (hecho con la cinta simulada; falta la de verdad)
+- [x] Mando virtual con el avance según la cinta, y el stick como acelerador
 - [ ] Kingdom Come: Deliverance II, andando, con la cuesta del terreno en la cinta
 - [ ] Cámara lateral para detectar el paso
 - [ ] Mod para cambiar de modo automáticamente

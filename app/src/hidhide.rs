@@ -1,7 +1,7 @@
 //! HidHide: el controlador que le oculta el mando real al juego. Aquí solo se mira cómo está; se configura con su
 //! programa («HidHide Configuration Client») o con su línea de órdenes.
 
-use std::{os::windows::process::CommandExt, process::Command};
+use std::{os::windows::process::CommandExt, process::{Command, Stdio}};
 
 const CLI: &str = r"C:\Program Files\HidHide\x64\HidHideCLI.exe";
 /// Sin que asome una consola.
@@ -20,7 +20,8 @@ pub struct Oculto {
 
 #[tauri::command(async)]
 pub fn oculto() -> Oculto {
-    let r = Command::new(CLI).args(["--cloak-state", "--app-list", "--dev-list"]).creation_flags(CREATE_NO_WINDOW).output();
+    // Sin entrada: si la tiene, la CLI se queda esperando órdenes por ella.
+    let r = Command::new(CLI).args(["--cloak-state", "--app-list", "--dev-list"]).stdin(Stdio::null()).creation_flags(CREATE_NO_WINDOW).output();
     let Ok(r) = r else { return Oculto { instalado: false, activo: false, permitido: false, mando: false } };
     let t = String::from_utf8_lossy(&r.stdout).to_lowercase();
     let yo = std::env::current_exe().map(|p| p.to_string_lossy().to_lowercase()).unwrap_or_default();
