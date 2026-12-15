@@ -11,13 +11,15 @@ with a treadmill, an exercise bike, cameras and sensors.
 
 </div>
 
-> **Idea stage.** For now there is only the design document: there is no program yet.
+> **In development.** There is a program now: the virtual gamepad follows a simulated treadmill and passes the real
+> gamepad through. Still to test with the real treadmill and a game.
 
 When you walk on the treadmill, the character walks; when you stop, it stops. The camera and the buttons stay on the gamepad, and the scenery is the game world. The first target is **Kingdom Come: Deliverance**.
 
 ## What it will do
 
-- **Treadmill**: the real speed, read over Bluetooth, moves the character.
+- **Treadmill**: the real speed moves the character. [K-Fitness](https://gitea.kobayashi82.net/Kobayashi82/K-Fitness)
+  reads it (it holds the treadmill connection) and passes it to BodyLink, so walking while playing also counts there.
 - **Exercise bike**: your cadence sets the horse's gait, from walk to gallop.
 - **Phones as cameras**: each one detects your pose and sends the PC only the body points, not the video.
 - **Fighting with your body**: a Wiimote as the grip of a foam sword gives the timing and strength of each blow, and the
@@ -29,6 +31,15 @@ When you walk on the treadmill, the character walks; when you stop, it stops. Th
 
 The program reads the sensors and the real gamepad, and creates a virtual Xbox controller, which is the one the game sees. No mods are needed, although with them it will be able to switch modes by itself.
 
+## How to use it
+
+It needs Windows with [ViGEmBus](https://github.com/nefarius/ViGEmBus) (the virtual gamepad) and K-Fitness open for the
+treadmill. The **Probar** (test) tab shows both gamepads live and has a simulated treadmill to try it without a treadmill
+or a game. To play, [HidHide](https://github.com/nefarius/HidHide) will also be needed, so the game does not see the real
+gamepad.
+
+Build with `npm run tauri build` (Rust and Node); the executable ends up in `bin`.
+
 ## Safety
 
 - Always wear the treadmill's safety key. Camera detection is a help, not a brake.
@@ -38,7 +49,7 @@ The program reads the sensors and the real gamepad, and creates a virtual Xbox c
 ## Roadmap
 
 - [x] Treadmill test: read the speed over Bluetooth and see if it accepts commands
-- [ ] Virtual gamepad that moves forward with the treadmill
+- [ ] Virtual gamepad that moves forward with the treadmill (done with the simulated one; the real one is next)
 - [ ] Kingdom Come: Deliverance, walking
 - [ ] Side camera to detect steps
 - [ ] Mod to switch modes automatically

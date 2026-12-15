@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Ventana principal",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

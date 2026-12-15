@@ -1,0 +1,53 @@
+//! El mando real, por XInput, y el virtual, con ViGEmBus: el único que debe ver el juego (el real se le oculta con
+//! HidHide).
+
+use bodylink_core::pad::Pad;
+use vigem_client::{Client, TargetId, XButtons, XGamepad, Xbox360Wired};
+use windows::Win32::UI::Input::XboxController::{XINPUT_STATE, XINPUT_VIBRATION, XInputGetState, XInputSetState};
+
+/// El primer mando XInput conectado que no sea el virtual. `None` si no hay ninguno.
+pub fn real(virtual_slot: Option<u32>) -> Option<(u32, Pad)> {
+    (0..4u32).filter(|i| Some(*i) != virtual_slot).find_map(|i| {
+        let mut s = XINPUT_STATE::default();
+        // 0 es ERROR_SUCCESS: está conectado.
+        (unsafe { XInputGetState(i, &mut s) } == 0).then(|| {
+            let g = s.Gamepad;
+            (i, Pad { buttons: g.wButtons.0, lt: g.bLeftTrigger, rt: g.bRightTrigger, lx: g.sThumbLX, ly: g.sThumbLY, rx: g.sThumbRX, ry: g.sThumbRY })
+        })
+    })
+}
+
+pub fn vibra(slot: u32, fuerza: u16) {
+    let v = XINPUT_VIBRATION { wLeftMotorSpeed: fuerza, wRightMotorSpeed: fuerza };
+    unsafe { XInputSetState(slot, &v) };
+}
+
+pub struct Virtual {
+    mando: Xbox360Wired<Client>,
+    /// En qué hueco de XInput ha caído, para no leerlo como si fuera el real.
+    pub slot: Option<u32>,
+}
+
+impl Virtual {
+    pub fn conecta() -> Result<Self, String> {
+        let client = Client::connect().map_err(|e| format!("no se encuentra ViGEmBus: {e}"))?;
+        let mut mando = Xbox360Wired::new(client, TargetId::XBOX360_WIRED);
+        mando.plugin().map_err(|e| format!("no se ha podido crear el mando virtual: {e}"))?;
+        mando.wait_ready().map_err(|e| format!("el mando virtual no responde: {e}"))?;
+        let mut v = Self { mando, slot: None };
+        v.busca_slot();
+        Ok(v)
+    }
+
+    /// Windows tarda un poco en darle hueco: se pregunta hasta saberlo.
+    pub fn busca_slot(&mut self) {
+        if self.slot.is_none() {
+            self.slot = self.mando.get_user_index().ok();
+        }
+    }
+
+    pub fn manda(&mut self, p: &Pad) -> Result<(), String> {
+        let g = XGamepad { buttons: XButtons(p.buttons), left_trigger: p.lt, right_trigger: p.rt, thumb_lx: p.lx, thumb_ly: p.ly, thumb_rx: p.rx, thumb_ry: p.ry };
+        self.mando.update(&g).map_err(|e| e.to_string())
+    }
+}

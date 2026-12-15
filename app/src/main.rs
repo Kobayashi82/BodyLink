@@ -1,0 +1,216 @@
+//! BodyLink: el cuerpo como mando. Lee el mando real y la cinta (por K-Fitness) y maneja un mando virtual que es el que
+//! ve el juego. La lógica está en `bodylink-core`; aquí, Windows, la ventana y el bucle.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod enlace;
+mod mandos;
+
+use std::{
+    path::PathBuf,
+    sync::{LazyLock, Mutex},
+    time::{Duration, Instant},
+};
+
+use bodylink_core::{Belt, Order, config::Config, motor::Motor, pad::Pad, sim::Sim};
+use serde_json::{Value, json};
+use tauri::{AppHandle, Manager};
+use tokio::sync::mpsc::UnboundedSender;
+
+/// Milisegundos desde que arrancó el programa: el reloj de todo.
+pub fn ahora() -> i64 {
+    static INICIO: LazyLock<Instant> = LazyLock::new(Instant::now);
+    INICIO.elapsed().as_millis() as i64
+}
+
+/// Vueltas por segundo del bucle.
+const HZ: u64 = 100;
+/// Cuánto vibra el mando real al llegar a correr.
+const VIBRA: i64 = 250;
+/// El programa que hace pasar el mando de Stadia por uno de Xbox.
+const STADIA: &str = r"D:\Programas\Utilidades\GamePad\Stadia.exe";
+
+pub struct App {
+    config: Mutex<Config>,
+    ruta: PathBuf,
+    enlace: Mutex<enlace::Estado>,
+    vivo: Mutex<Vivo>,
+    motor: Mutex<Motor>,
+    sim: Mutex<Option<Sim>>,
+    ordenes: UnboundedSender<Order>,
+}
+
+/// Lo de cada vuelta, para la pantalla.
+#[derive(Default, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Vivo {
+    real: Option<Pad>,
+    real_slot: Option<u32>,
+    virtual_pad: Pad,
+    virtual_slot: Option<u32>,
+    virtual_error: Option<String>,
+    belt: Option<Belt>,
+    nota: Option<String>,
+    ordenes: Vec<String>,
+}
+
+fn guarda(app: &App) -> Result<(), String> {
+    let c = app.config.lock().unwrap().clone();
+    if let Some(d) = app.ruta.parent() {
+        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(&app.ruta, serde_json::to_string_pretty(&c).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
+}
+
+/// El bucle: lee el mando real y la cinta, pasa por el motor y manda el virtual y las órdenes.
+fn bucle(handle: AppHandle) {
+    let app = handle.state::<App>();
+    let mut virt = mandos::Virtual::conecta();
+    let mut vibra_hasta = 0;
+    let mut vibrando: Option<u32> = None;
+    loop {
+        let t = Instant::now();
+        let now = ahora();
+        if let Ok(v) = virt.as_mut() {
+            v.busca_slot();
+        }
+        let slot_virtual = virt.as_ref().ok().and_then(|v| v.slot);
+        // Hasta saber cuál es el virtual, no se lee ninguno: podría leerse a sí mismo.
+        let real = if virt.is_ok() && slot_virtual.is_none() { None } else { mandos::real(slot_virtual) };
+        let c = app.config.lock().unwrap().clone();
+        let belt = match app.sim.lock().unwrap().as_mut() {
+            Some(s) => Some(s.tick(now)),
+            None => app.enlace.lock().unwrap().belt,
+        };
+        let (out, medido) = {
+            let mut m = app.motor.lock().unwrap();
+            let out = m.step(now, real.map(|r| r.1), belt, &c);
+            (out, m.measured.take())
+        };
+        if let Some(r) = medido {
+            app.config.lock().unwrap().belt_rate = r;
+            let _ = guarda(&app);
+        }
+        let error = match virt.as_mut() {
+            Ok(v) => v.manda(&out.pad).err(),
+            Err(e) => Some(e.clone()),
+        };
+        for o in &out.orders {
+            match app.sim.lock().unwrap().as_mut() {
+                Some(s) => s.order(*o),
+                None => {
+                    let _ = app.ordenes.send(*o);
+                }
+            }
+        }
+        if out.rumble && let Some((slot, _)) = real {
+            mandos::vibra(slot, 45000);
+            (vibra_hasta, vibrando) = (now + VIBRA, Some(slot));
+        }
+        if let Some(slot) = vibrando.filter(|_| now >= vibra_hasta) {
+            mandos::vibra(slot, 0);
+            vibrando = None;
+        }
+        {
+            let mut v = app.vivo.lock().unwrap();
+            v.real = real.map(|r| r.1);
+            v.real_slot = real.map(|r| r.0);
+            v.virtual_pad = out.pad;
+            v.virtual_slot = slot_virtual;
+            v.virtual_error = error;
+            v.belt = belt;
+            v.nota = out.note.map(str::to_string);
+            for o in &out.orders {
+                v.ordenes.insert(0, match o {
+                    Order::Set { speed, incline } => format!("{speed:.1} km/h, {incline:.0} %").replace('.', ","),
+                    Order::Stop => "Parar".into(),
+                });
+                v.ordenes.truncate(8);
+            }
+        }
+        std::thread::sleep(Duration::from_millis(1000 / HZ).saturating_sub(t.elapsed()));
+    }
+}
+
+#[tauri::command]
+fn estado(app: tauri::State<App>) -> Value {
+    let v = app.vivo.lock().unwrap();
+    let e = app.enlace.lock().unwrap().clone();
+    let m = app.motor.lock().unwrap().clone();
+    let sim = app.sim.lock().unwrap().is_some();
+    json!({ "vivo": *v, "enlace": e, "motor": m, "sim": sim, "stadia": std::path::Path::new(STADIA).exists() })
+}
+
+#[tauri::command]
+fn config(app: tauri::State<App>) -> Config {
+    app.config.lock().unwrap().clone()
+}
+
+#[tauri::command]
+fn guarda_config(app: tauri::State<App>, config: Config) -> Result<Config, String> {
+    let c = config.fixed();
+    *app.config.lock().unwrap() = c.clone();
+    // La velocidad de andar de ahora vuelve a la de la configuración.
+    app.motor.lock().unwrap().walk = c.walk;
+    guarda(&app)?;
+    Ok(c)
+}
+
+#[tauri::command]
+fn pausa(app: tauri::State<App>, on: bool) {
+    app.motor.lock().unwrap().set_paused(on);
+}
+
+/// La cinta simulada, en lugar de la de verdad.
+#[tauri::command]
+fn simula(app: tauri::State<App>, on: bool) {
+    let rate = app.config.lock().unwrap().belt_rate;
+    *app.sim.lock().unwrap() = on.then(|| Sim::new(rate, ahora()));
+}
+
+/// Los botones de la cinta simulada, como los de verdad: arrancar y parar los pulsa quien está encima.
+#[tauri::command]
+fn boton_sim(app: tauri::State<App>, cual: String) {
+    if let Some(s) = app.sim.lock().unwrap().as_mut() {
+        match cual.as_str() {
+            "arrancar" => s.start(ahora()),
+            _ => s.pause(ahora()),
+        }
+    }
+}
+
+#[tauri::command]
+fn mide(app: tauri::State<App>) -> Result<(), String> {
+    if app.motor.lock().unwrap().measure(ahora()) { Ok(()) } else { Err("la cinta tiene que estar en marcha, y sin pausa".into()) }
+}
+
+#[tauri::command]
+fn abre_stadia() -> Result<(), String> {
+    std::process::Command::new(STADIA).spawn().map(|_| ()).map_err(|e| format!("no se ha podido abrir: {e}"))
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
+        .setup(|app| {
+            let ruta = app.path().app_config_dir()?.join("config.json");
+            let config = std::fs::read_to_string(&ruta).ok().and_then(|t| serde_json::from_str::<Config>(&t).ok()).unwrap_or_default().fixed();
+            let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+            app.manage(App {
+                motor: Mutex::new(Motor::new(&config)), config: Mutex::new(config), ruta, enlace: Default::default(), vivo: Default::default(),
+                sim: Mutex::new(None), ordenes: tx,
+            });
+            tauri::async_runtime::spawn(enlace::vigila(app.handle().clone(), rx));
+            let h = app.handle().clone();
+            std::thread::spawn(move || bucle(h));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, pausa, simula, boton_sim, mide, abre_stadia])
+        .run(tauri::generate_context!())
+        .expect("no se ha podido abrir BodyLink");
+}

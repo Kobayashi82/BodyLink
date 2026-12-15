@@ -1,0 +1,40 @@
+import { invoke as tauri } from "@tauri-apps/api/core";
+import { useEffect, useState } from "react";
+
+export const invoke = <T = unknown>(cmd: string, args?: Record<string, unknown>) => tauri<T>(cmd, args);
+
+export type Pad = { buttons: number; lt: number; rt: number; lx: number; ly: number; rx: number; ry: number };
+export type Fase = "idle" | "countdown" | "running" | "stopping" | "paused" | "fault";
+export type Belt = { phase: Fase; speed: number; incline: number; meters: number; seconds: number; at: number };
+export type Estado = {
+  vivo: { real: Pad | null; realSlot: number | null; virtualPad: Pad; virtualSlot: number | null; virtualError: string | null; belt: Belt | null; nota: string | null; ordenes: string[] };
+  enlace: { kfitness: boolean; cinta: boolean; guiada: boolean; belt: Belt | null; error: string | null };
+  motor: { mode: "walk" | "run"; paused: boolean; walk: number; sprinting: boolean; measuring: boolean };
+  sim: boolean;
+  stadia: boolean;
+};
+export type Config = {
+  walk: number; run: number; maxSpeed: number; maxIncline: number; sprintAt: number; stickFull: number; stickMin: number; step: number; beltRate: number;
+  buttons: { run: string; pause: string; dpadSpeed: boolean; sprint: string; sprintStyle: "hold" | "toggle" };
+};
+
+/** Los botones, con los valores de XInput, y los nombres de la configuración. */
+export const B = { UP: 0x1, DOWN: 0x2, LEFT: 0x4, RIGHT: 0x8, MENU: 0x10, VIEW: 0x20, L3: 0x40, R3: 0x80, LB: 0x100, RB: 0x200, A: 0x1000, B: 0x2000, X: 0x4000, Y: 0x8000 };
+export const NOMBRES = ["A", "B", "X", "Y", "LB", "RB", "View", "Menu", "L3", "R3", "Arriba", "Abajo", "Izquierda", "Derecha"];
+
+export const FASES: Record<Fase, string> = { idle: "Parada", countdown: "Cuenta atrás", running: "En marcha", stopping: "Frenando", paused: "En pausa", fault: "Llave quitada o avería" };
+
+export const num = (n: number, d = 1) => n.toFixed(d).replace(".", ",");
+
+/** Pide el estado cada `ms` mientras la pantalla está abierta. */
+export function useEstado(ms: number) {
+  const [e, setE] = useState<Estado>();
+  useEffect(() => {
+    let vivo = true;
+    const pide = () => void invoke<Estado>("estado").then((x) => vivo && setE(x), () => {});
+    pide();
+    const t = setInterval(pide, ms);
+    return () => (vivo = false, clearInterval(t));
+  }, [ms]);
+  return e;
+}

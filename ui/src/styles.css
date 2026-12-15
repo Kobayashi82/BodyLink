@@ -1,0 +1,58 @@
+/* Los colores del tema Piscina de K-Fitness: azul oscuro y turquesa. */
+:root{--floor:#0e1f3d;--zone:#172f55;--alza:#21406f;--paint:#eaf4ff;--soft:#9cb3d4;--raya:#ffffff2a;--cardio:#5fe0d0;--fuerza:#ff7d6b;--bien:#5fe0d0;--mal:#ff7d6b;--deep:#0b1830;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--floor);color:var(--paint);font:16px/1.45 Bahnschrift,"DIN Alternate","Roboto Condensed",system-ui,sans-serif;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+h1{font-size:40px;font-weight:300;margin:6px 0 12px}h2{font-size:21px;margin:0 0 8px}h3{font-size:17px;margin:0 0 2px}
+.soft{color:var(--soft)}.error{color:var(--fuerza)}
+header{display:flex;align-items:center;gap:28px;padding:14px 28px;border-bottom:1px solid var(--raya);position:sticky;top:0;background:var(--floor);z-index:10}
+header strong{font-size:20px}
+nav{display:flex;gap:6px;flex:1}
+nav button{background:none;border:0;padding:8px 14px;border-radius:10px;color:var(--soft)}
+nav button[aria-current]{background:var(--zone);color:var(--paint)}
+main{padding:12px 28px 40px;max-width:1240px}
+.go{background:var(--cardio);color:var(--deep);border:0;border-radius:10px;padding:9px 18px;font-weight:600}
+.go.b{background:none;color:var(--paint);box-shadow:inset 0 0 0 1.5px var(--raya)}.go.b.si{background:var(--cardio);color:var(--deep);box-shadow:none}
+.go:disabled{opacity:.5;cursor:default}
+.enlace{background:none;border:0;padding:0;color:var(--cardio);text-decoration:underline}
+.pausa{background:var(--fuerza);color:#2a0d07;border:0;border-radius:12px;padding:10px 22px;font-weight:700;font-size:17px}
+.pausa.on{background:#ffd166;animation:late 1.4s ease-in-out infinite}
+@keyframes late{50%{filter:brightness(1.18)}}
+.bloque{background:var(--zone);border-radius:22px;padding:16px 20px;margin-top:12px}
+.cab{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.fila{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.luces{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.luz{display:flex;gap:14px;background:var(--zone);border-radius:18px;padding:14px 16px;align-items:flex-start}
+.luz i{flex:none;width:14px;height:14px;border-radius:50%;margin-top:4px;background:var(--soft)}
+.luz.bien i{background:var(--bien);box-shadow:0 0 10px var(--bien)}.luz.mal i{background:var(--mal);box-shadow:0 0 10px var(--mal)}
+.luz p{margin:2px 0 0;color:var(--soft)}
+.ahora{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.ahora small,.datos small{display:block;color:var(--soft)}.ahora strong{font-size:26px}
+.nota-viva{background:color-mix(in srgb,var(--fuerza) 22%,var(--zone));border-radius:14px;padding:10px 16px;margin:12px 0 0}
+.mandos{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mando{margin:0;background:var(--zone);border-radius:22px;padding:14px 18px}
+.mando figcaption{font-weight:700;margin-bottom:6px}
+.mando svg{width:100%;height:auto;display:block}
+.mando.sin svg{opacity:.35}
+.mando .cuerpo{fill:var(--alza)}
+.mando .hueco{fill:var(--deep)}.mando .seta{fill:#8ea6c9}.mando .stick.on .seta{fill:var(--cardio)}
+.mando .gatillo{fill:var(--deep)}.mando .gatillo-lleno{fill:var(--cardio)}
+.mando .hombro{fill:var(--deep)}.mando .hombro.on,.mando .cruceta .on,.mando .chico.on{fill:var(--cardio)}
+.mando .cruceta rect{fill:var(--deep)}.mando .chico{fill:var(--deep)}
+.mando .boton circle{fill:var(--deep);stroke:var(--c);stroke-width:2.5}.mando .boton text{fill:var(--c);font-size:13px;font-weight:700;text-anchor:middle}
+.mando .boton.on circle{fill:var(--c)}.mando .boton.on text{fill:var(--deep)}
+.datos{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:8px 0 12px}.datos strong{font-size:22px}
+.barra{height:10px;border-radius:5px;background:var(--deep);overflow:hidden}.barra i{display:block;height:100%;background:var(--cardio);transition:width .3s}
+ol{margin:0;padding-left:20px}ol li{margin:4px 0}
+.ajustes{display:grid;gap:8px;max-width:900px}
+.ajuste{display:flex;justify-content:space-between;align-items:center;gap:20px;background:var(--zone);border-radius:16px;padding:12px 18px}
+.ajuste p{margin:2px 0 0}
+.paso{display:flex;align-items:center;gap:10px}.paso button{width:36px;height:36px;border-radius:10px;border:0;background:var(--alza);font-size:20px}.paso b{min-width:100px;text-align:center;font-size:18px}
+/* Combos (Combo.tsx, el de K-Fitness). */
+.combo{position:relative;display:inline-block}
+.combo-boton{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:170px;height:42px;padding:6px 12px;border-radius:10px;border:0;background:var(--alza);text-align:left}
+.combo-flecha{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+.combo-boton[aria-expanded=true] .combo-flecha{transform:rotate(180deg)}
+.combo-lista{position:absolute;z-index:40;right:0;top:calc(100% + 6px);min-width:100%;max-height:300px;overflow-y:auto;margin:0;padding:6px;list-style:none;background:var(--floor);border:1px solid var(--raya);border-radius:12px;box-shadow:0 14px 34px #0007;scrollbar-width:thin}
+.combo-lista li{padding:8px 14px;border-radius:8px;cursor:pointer;white-space:nowrap;margin:0}.combo-lista li.activa{background:var(--alza)}.combo-lista li[aria-selected=true]{color:var(--cardio);font-weight:700}
+@media(max-width:900px){.mandos{grid-template-columns:1fr}.datos{grid-template-columns:repeat(3,1fr)}.ahora{grid-template-columns:1fr}}

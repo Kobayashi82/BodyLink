@@ -1,0 +1,5 @@
+{
+  "name": "bodylink",
+  "private": true,
+  "scripts": { "tauri": "node scripts/tauri.mjs" }
+}

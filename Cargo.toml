@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+members = ["app", "core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+
+# Mientras se desarrolla, que compile rápido. Para la versión terminada: codegen-units = 1, lto = true y sin incremental.
+[profile.release]
+codegen-units = 16
+incremental = true
+strip = true

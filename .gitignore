@@ -1,7 +1,8 @@
+target/
+node_modules/
+dist/
+bin/
+*.log
+app/gen/
 __pycache__/
 .venv/
-node_modules/
-bin/
-obj/
-build/
-*.log

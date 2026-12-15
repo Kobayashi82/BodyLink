@@ -11,13 +11,15 @@ con una cinta de andar, una bici estática, cámaras y sensores.
 
 </div>
 
-> **En fase de idea.** De momento solo está el documento de diseño: todavía no hay programa.
+> **En desarrollo.** Ya hay programa: el mando virtual sigue a una cinta simulada y deja pasar el mando real. Falta
+> probarlo con la cinta de verdad y con un juego.
 
 Al andar en la cinta, el personaje anda; al pararse, se para. La cámara y los botones siguen en el mando, y el paisaje es el mundo del juego. El primer objetivo es **Kingdom Come: Deliverance**.
 
 ## Qué hará
 
-- **Cinta de andar**: la velocidad real, leída por Bluetooth, mueve al personaje.
+- **Cinta de andar**: la velocidad real mueve al personaje. La lee [K-Fitness](https://gitea.kobayashi82.net/Kobayashi82/K-Fitness),
+  que tiene la conexión con la cinta y se la pasa a BodyLink; así lo andado jugando también cuenta allí.
 - **Bici estática**: la cadencia marca el paso del caballo, del paso al galope.
 - **Móviles como cámaras**: cada uno detecta la postura y manda al PC solo los puntos del cuerpo, no el vídeo.
 - **Combate con el cuerpo**: un Wiimote como empuñadura de una espada de espuma da el momento y la fuerza del golpe, y la
@@ -29,6 +31,14 @@ Al andar en la cinta, el personaje anda; al pararse, se para. La cámara y los b
 
 El programa lee los sensores y el mando real, y crea un mando virtual de Xbox que es el que ve el juego. No hacen falta mods, aunque con ellos podrá cambiar de modo solo.
 
+## Cómo se usa
+
+Hace falta Windows con [ViGEmBus](https://github.com/nefarius/ViGEmBus) (el mando virtual) y K-Fitness abierto para la
+cinta. En la pestaña **Probar** se ven los dos mandos en directo y hay una cinta simulada para probar sin cinta ni juego.
+Para jugar hará falta también [HidHide](https://github.com/nefarius/HidHide), para que el juego no vea el mando real.
+
+Se compila con `npm run tauri build` (Rust y Node); el ejecutable queda en `bin`.
+
 ## Seguridad
 
 - La llave de seguridad de la cinta, siempre puesta. La detección por cámara es una ayuda, no un freno.
@@ -38,7 +48,7 @@ El programa lee los sensores y el mando real, y crea un mando virtual de Xbox qu
 ## Hoja de ruta
 
 - [x] Prueba de la cinta: leer la velocidad por Bluetooth y ver si acepta órdenes
-- [ ] Mando virtual con el avance según la cinta
+- [ ] Mando virtual con el avance según la cinta (hecho con la cinta simulada; falta la de verdad)
 - [ ] Kingdom Come: Deliverance, andando
 - [ ] Cámara lateral para detectar el paso
 - [ ] Mod para cambiar de modo automáticamente

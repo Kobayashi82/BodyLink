@@ -1,0 +1,58 @@
+//! Un mando de Xbox: el real que se lee y el virtual que ve el juego tienen la misma forma (la de XInput).
+
+use serde::{Deserialize, Serialize};
+
+/// Los botones, con los valores de XInput.
+pub mod b {
+    pub const UP: u16 = 0x0001;
+    pub const DOWN: u16 = 0x0002;
+    pub const LEFT: u16 = 0x0004;
+    pub const RIGHT: u16 = 0x0008;
+    pub const START: u16 = 0x0010;
+    pub const BACK: u16 = 0x0020;
+    pub const L3: u16 = 0x0040;
+    pub const R3: u16 = 0x0080;
+    pub const LB: u16 = 0x0100;
+    pub const RB: u16 = 0x0200;
+    pub const A: u16 = 0x1000;
+    pub const B: u16 = 0x2000;
+    pub const X: u16 = 0x4000;
+    pub const Y: u16 = 0x8000;
+}
+
+/// Los nombres que se usan en la configuración y en la pantalla.
+pub const NAMES: [(&str, u16); 14] = [
+    ("A", b::A), ("B", b::B), ("X", b::X), ("Y", b::Y), ("LB", b::LB), ("RB", b::RB), ("View", b::BACK), ("Menu", b::START),
+    ("L3", b::L3), ("R3", b::R3), ("Arriba", b::UP), ("Abajo", b::DOWN), ("Izquierda", b::LEFT), ("Derecha", b::RIGHT),
+];
+
+pub fn button(name: &str) -> u16 {
+    NAMES.iter().find(|(n, _)| *n == name).map_or(0, |(_, v)| *v)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Pad {
+    pub buttons: u16,
+    pub lt: u8,
+    pub rt: u8,
+    pub lx: i16,
+    pub ly: i16,
+    pub rx: i16,
+    pub ry: i16,
+}
+
+impl Pad {
+    pub fn has(&self, b: u16) -> bool {
+        b != 0 && self.buttons & b == b
+    }
+
+    /// El stick izquierdo hacia delante, de -1 a 1.
+    pub fn forward(&self) -> f64 {
+        self.ly as f64 / 32767.0
+    }
+}
+
+/// De 0 a 1, al eje de un stick.
+pub fn axis(v: f64) -> i16 {
+    (v.clamp(-1.0, 1.0) * 32767.0).round() as i16
+}

@@ -1,0 +1,8 @@
+[package]
+name = "bodylink-core"
+description = "BodyLink: lo que decide el mando virtual a partir del mando real y la cinta"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+serde.workspace = true
