@@ -16,11 +16,11 @@ export type Estado = {
 export type Oculto = { instalado: boolean; activo: boolean; permitido: boolean; mando: boolean };
 export type Punto = { t: number; speed: number; incline: number };
 export type Sesion = { total: { seconds: number; meters: number; climbed: number; top: number }; points: Punto[] };
-export type Tuning = { trotAt: number; sprintAt: number; stickWalk: number; sprint: string; sprintStyle: "hold" | "toggle" };
+export type Tuning = { trotAt: number; sprintAt: number; stickWalk: number; sprint: string; sprintStyle: "hold" | "toggle" | "tap" };
 export type JuegoConocido = { id: string; name: string; who: string; own: boolean; tuning: Tuning };
 export type Config = {
   run: number; maxSpeed: number; maxIncline: number; slope: boolean; rest: boolean; slopePart: number; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number; beep: boolean; startHidden: boolean; closeHides: boolean; hideInGame: boolean; anyGame: boolean; panelScreen: string; panelInGame: boolean; games: Record<string, Tuning>;
-  buttons: { run: string; pause: string; hands: string; dpadSpeed: boolean; sprint: string; sprintStyle: "hold" | "toggle" };
+  buttons: { run: string; pause: string; hands: string; dpadSpeed: boolean; sprint: string; sprintStyle: "hold" | "toggle" | "tap" };
 };
 
 /** Los botones, con los valores de XInput, y los nombres de la configuración. */

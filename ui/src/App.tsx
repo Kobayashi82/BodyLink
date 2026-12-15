@@ -106,6 +106,8 @@ function Probar({ e }: { e: Estado }) {
             <span className="soft">Los botones de la cinta simulada:</span>
             <button className="go" onClick={() => invoke("boton_sim", { cual: "arrancar" })}>Arrancar</button>
             <button className="go b" onClick={() => invoke("boton_sim", { cual: "parar" })}>Parar</button>
+            <button className="go b" aria-label="Más rápido, con el botón de la cinta" onClick={() => invoke("boton_sim", { cual: "mas" })}>+</button>
+            <button className="go b" aria-label="Más despacio, con el botón de la cinta" onClick={() => invoke("boton_sim", { cual: "menos" })}>−</button>
           </div>
         )}
         {v.nota && <p className="nota-viva">{v.nota}</p>}
@@ -206,7 +208,7 @@ function Juegos({ abierto }: { abierto: string | null }) {
         </div>
         <div className="ajuste">
           <div><h3>Cómo lo pulsa</h3><p className="soft">Según el juego: apretado mientras corres, o una vez para empezar y otra para acabar.</p></div>
-          <Elegir etiqueta="Cómo lo pulsa" valor={t.sprintStyle} opciones={[{ valor: "hold", texto: "Mantener pulsado" }, { valor: "toggle", texto: "Una pulsación" }]} cambia={(x) => pon({ sprintStyle: x as "hold" | "toggle" })} />
+          <Elegir etiqueta="Cómo lo pulsa" valor={t.sprintStyle} opciones={[{ valor: "hold", texto: "Mantener pulsado" }, { valor: "toggle", texto: "Una pulsación" }, { valor: "tap", texto: "Mantener para correr, seguido para esprintar" }]} cambia={(x) => pon({ sprintStyle: x as "hold" | "toggle" | "tap" })} />
         </div>
         {j?.own && <button className="go b" onClick={() => manda({ ...c, games: sin })}>Volver a los de inicio</button>}
       </div>

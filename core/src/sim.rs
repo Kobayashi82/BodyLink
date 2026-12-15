@@ -46,6 +46,13 @@ impl Sim {
         }
     }
 
+    /// Los botones + y − de la propia cinta: medio km/h cada vez, solo en marcha.
+    pub fn nudge(&mut self, delta: f64) {
+        if self.phase == Phase::Running {
+            self.target = (self.target + delta).clamp(0.8, 12.0);
+        }
+    }
+
     pub fn order(&mut self, o: Order, now: i64) {
         self.mute_until = now + MUTE;
         match o {

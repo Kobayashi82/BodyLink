@@ -26,6 +26,8 @@ use crate::{
 const STALE: i64 = 4000;
 /// Una pulsación del botón de esprintar, en los juegos en que se pulsa una vez.
 const PULSE: i64 = 120;
+/// Con `tap`, cada cuánto se pulsa (ms).
+const TAP_EVERY: i64 = 240;
 /// Hasta aquí, el stick está suelto: la palma apoyada no cambia la velocidad.
 const DEAD: f64 = 0.25;
 /// Un empujón así de fuerte ya es un toque: cambia un escalón al momento. Mantenido, después de `RAMP`, sigue cambiando.
@@ -141,6 +143,9 @@ pub struct Motor {
     settle: (f64, i64),
     #[serde(skip)]
     pulse_until: i64,
+    /// Con `tap`: trotando, el botón se mantiene.
+    #[serde(skip)]
+    trot_held: bool,
     #[serde(skip)]
     forward_since: Option<i64>,
     /// Desde cuándo se mantiene el botón de parar.
@@ -192,7 +197,7 @@ impl Motor {
     pub fn new() -> Self {
         Self {
             mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, locked: false, jumped: false, recovered: (0.0, 0), ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
-            prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, forward_since: None, button_since: None, busy_at: i64::MIN / 2, wait_release: false,
+            prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, trot_held: false, forward_since: None, button_since: None, busy_at: i64::MIN / 2, wait_release: false,
             cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
     }
@@ -517,7 +522,7 @@ impl Motor {
             if forward > 0.0 || self.wait_release {
                 out.pad.ly = 0;
             }
-            self.trotting = false;
+            (self.trotting, self.trot_held) = (false, false);
             self.sprint(&mut out, now, c, sprint, false);
             return out;
         }
@@ -532,6 +537,12 @@ impl Motor {
         // Agotado, se suelta ya, aunque la cinta aún vaya rápida: pulsado, no se recupera.
         let fast = self.real >= from && !self.tired && !self.locked;
         self.sprint(&mut out, now, c, sprint, fast);
+        if c.buttons.sprint_style == "tap" {
+            self.trot_held = !self.sprinting && self.real >= c.trot_at - if self.trot_held { HYST } else { 0.0 };
+            if self.trot_held {
+                out.pad.buttons |= sprint;
+            }
+        }
         out
     }
 
@@ -623,7 +634,13 @@ impl Motor {
             out.rumble = out.rumble.max(on as u8);
             self.pulse_until = now + PULSE;
         }
-        let pressed = if c.buttons.sprint_style == "toggle" { now < self.pulse_until } else { self.sprinting };
+        let pressed = match c.buttons.sprint_style.as_str() {
+            "toggle" => now < self.pulse_until,
+            // Unas cuatro pulsaciones por segundo.
+            "tap" => self.sprinting && now.rem_euclid(TAP_EVERY) < TAP_EVERY / 2,
+            _ => self.sprinting,
+        };
+
         if pressed {
             out.pad.buttons |= sprint;
         }
@@ -1143,6 +1160,28 @@ mod tests {
             was = on;
         }
         assert_eq!((presses, was), (1, false), "una pulsación, y soltado");
+    }
+
+    #[test]
+    fn tap_holds_to_trot_and_taps_to_sprint() {
+        let presses = |r: &mut Rig| {
+            let (mut n, mut held, mut was) = (0, 0, false);
+            for _ in 0..100 {
+                let on = r.hold(10, 0, 0.0).0.pad.buttons & b::L3 != 0;
+                (n, held, was) = (n + (on && !was) as u32, held + on as u32, on);
+            }
+            (n, held)
+        };
+        let mut r = Rig::at(1.5);
+        r.c.buttons.sprint_style = "tap".into();
+        assert_eq!(presses(&mut r), (0, 0), "andando, nada");
+        let mut r = Rig::at(3.0);
+        r.c.buttons.sprint_style = "tap".into();
+        assert_eq!(presses(&mut r), (1, 100), "trotando, mantenido");
+        let mut r = Rig::at(5.0);
+        r.c.buttons.sprint_style = "tap".into();
+        let (n, held) = presses(&mut r);
+        assert!(n >= 4 && held < 70, "esprintando, seguido: {n} {held}");
     }
 
     #[test]

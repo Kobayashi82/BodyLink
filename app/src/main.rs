@@ -303,6 +303,8 @@ fn boton_sim(app: tauri::State<App>, cual: String) {
     if let Some(s) = app.sim.lock().unwrap().as_mut() {
         match cual.as_str() {
             "arrancar" => s.start(ahora()),
+            "mas" => s.nudge(0.5),
+            "menos" => s.nudge(-0.5),
             _ => s.pause(ahora()),
         }
     }

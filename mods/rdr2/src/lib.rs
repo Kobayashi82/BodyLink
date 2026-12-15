@@ -1,13 +1,14 @@
-﻿//! BodyLink para Red Dead Redemption 2: un plugin de Script Hook RDR2 (`BodyLink.asi`, junto a `RDR2.exe`).
+//! BodyLink para Red Dead Redemption 2: un plugin de Script Hook RDR2 (`BodyLink.asi`, junto a `RDR2.exe`).
 //!
-//! Hace lo mismo que el mod de Kingdom Come: cada cuarto de segundo cuenta a BodyLink dÃ³nde estÃ¡ Arthur y quÃ© hace, y le pone
-//! la velocidad que pide BodyLink. AquÃ­ se habla por UDP en el propio PC (127.0.0.1:7113), no por archivos.
+//! Hace lo mismo que el mod de Kingdom Come: cada cuarto de segundo cuenta a BodyLink dónde está Arthur y qué hace, y le pone
+//! la velocidad que pide BodyLink. Aquí se habla por UDP en el propio PC (127.0.0.1:7113), no por archivos.
 //!
 //!   del juego:    [BodyLink] pos <x> <y> <z> c=<combate> d=<sin control> m=<a caballo> h=<rumbo> s=<aguante> v=<m/s> t=<s>
 //!   de BodyLink:  tope <km/h>   o   libre
 //!
-//! Con `tope`, Arthur va a esa velocidad mientras se mueva: ni mÃ¡s ni menos (mÃ¡ximo y mÃ­nimo de su Â«move blend ratioÂ», de 0 a
-//! 3: quieto, andar, correr y esprintar). Si BodyLink calla 1,5 segundos, lo deja como estaba. Solo a pie: a caballo, nadando,
+//! Con `tope`, Arthur no pasa de esa velocidad (su «move blend ratio», de 0 a 3: quieto, andar, correr y esprintar). Más
+//! rápido de lo que piden los mandos no se le puede hacer ir (probado con el mínimo y con el deseado): la marcha la da
+//! BodyLink con el mando virtual (stick a fondo, A mantenido para correr, A seguido para esprintar) y esto la recorta. Si BodyLink calla 1,5 segundos, lo deja como estaba. Solo a pie: a caballo, nadando,
 //! cayendo o trepando, nada. Lo que va pasando queda en `%APPDATA%\com.kobayashi82.bodylink\rdr2.log`
 //! (la carpeta del juego no deja escribir).
 
@@ -61,7 +62,7 @@ extern "system" fn DllMain(module: *mut c_void, reason: u32, _: *mut c_void) -> 
     1
 }
 
-/// Una funciÃ³n del juego, por su hash (alloc8or/rdr3-nativedb-data).
+/// Una función del juego, por su hash (alloc8or/rdr3-nativedb-data).
 fn llama<R: Copy>(hash: u64, args: &[u64]) -> R {
     unsafe {
         nativeInit(hash);
@@ -84,7 +85,7 @@ fn ped(p: i32) -> u64 {
     p as u32 as u64
 }
 
-/// Los vectores vienen como tres nÃºmeros con hueco detrÃ¡s de cada uno.
+/// Los vectores vienen como tres números con hueco detrás de cada uno.
 fn vector(hash: u64, args: &[u64]) -> [f32; 3] {
     let v = llama::<[f32; 6]>(hash, args);
     [v[0], v[2], v[4]]
@@ -113,14 +114,15 @@ const IS_PED_USING_ANY_SCENARIO: u64 = 0x57AB4A3080F85143;
 const GET_PED_STAMINA_NORMALIZED: u64 = 0x22F2A386D43048A9;
 const SET_PED_MAX_MOVE_BLEND_RATIO: u64 = 0x433083750C5E064A;
 const SET_PED_MIN_MOVE_BLEND_RATIO: u64 = 0x01A898D26E2333DD;
-/// Los dos que pasan de Â«move blend ratioÂ» a m/s y al revÃ©s. Su nombre y su descripciÃ³n no casan: se prueban al empezar.
+const SET_PED_DESIRED_MOVE_BLEND_RATIO: u64 = 0x1E982AC8716912C5;
+/// Los dos que pasan de «move blend ratio» a m/s y al revés. Su nombre y su descripción no casan: se prueban al empezar.
 const COMPUTE_A: u64 = 0x46BF2A810679D6E6;
 const COMPUTE_B: u64 = 0xCA95924C893A0C91;
 
 struct Mod {
     log: Option<File>,
     red: Option<UdpSocket>,
-    /// km/h que pide BodyLink, y cuÃ¡ndo hablÃ³ por Ãºltima vez.
+    /// km/h que pide BodyLink, y cuándo habló por última vez.
     tope: Option<f64>,
     oido: Instant,
     puesto: bool,
@@ -190,6 +192,8 @@ impl Mod {
             let r = self.ratio((kmh / 3.6) as f32).clamp(0.0, 3.0);
             llama::<u64>(SET_PED_MAX_MOVE_BLEND_RATIO, &[ped(p), f(r)]);
             llama::<u64>(SET_PED_MIN_MOVE_BLEND_RATIO, &[ped(p), f(r)]);
+            // Ni esto ni el mínimo le hacen ir más rápido que la marcha de los mandos, pero tampoco estorban.
+            llama::<u64>(SET_PED_DESIRED_MOVE_BLEND_RATIO, &[ped(p), f(r)]);
             self.puesto = true;
         } else if self.puesto {
             llama::<u64>(SET_PED_MAX_MOVE_BLEND_RATIO, &[ped(p), f(3.0)]);

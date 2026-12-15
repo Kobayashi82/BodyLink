@@ -88,13 +88,14 @@ pub struct Buttons {
     pub dpad_speed: bool,
     /// El botón de esprintar del juego.
     pub sprint: String,
-    /// `hold`: se mantiene pulsado mientras se corre; `toggle`: una pulsación al empezar y otra al acabar.
+    /// `hold`: se mantiene pulsado mientras se corre; `toggle`: una pulsación al empezar y otra al acabar; `tap`: pulsado
+    /// seguido para esprintar, y mantenido para trotar (Red Dead Redemption 2).
     pub sprint_style: String,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, rest: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), buttons: Buttons::default(), gears: KCD2 }
+        Self { run: 6.0, max_speed: 8.0, max_incline: 15.0, slope: true, rest: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), buttons: Buttons::default(), gears: KCD2 }
     }
 }
 
@@ -107,8 +108,9 @@ impl Default for Buttons {
 /// Las marchas del personaje, en km/h: lo más despacio que se le hace ir, y a tope andando, trotando y esprintando.
 /// Kingdom Come: Deliverance II, medido.
 const KCD2: [f64; 4] = [2.0, 6.6, 12.0, 22.0];
-/// Red Dead Redemption 2: a falta de medirlo con el mod (lo apunta en BodyLink.log al empezar).
-const RDR2: [f64; 4] = [2.0, 5.8, 14.4, 23.4];
+/// Red Dead Redemption 2, medido con el mod (2026-12-15): con el stick a fondo anda a paso vivo (7,4; a medias, 4,8), con A
+/// mantenido corre (14,5) y pulsándolo seguido esprinta (24,4).
+const RDR2: [f64; 4] = [2.0, 7.4, 14.5, 24.4];
 
 /// Las de cada juego; para los demás, las de Kingdom Come.
 pub fn gears(game: &str) -> [f64; 4] {
@@ -144,9 +146,12 @@ impl Config {
         if let Some(t) = self.games.get(game) {
             return t.clone();
         }
-        // De estos tres, solo lo que dicen sus controles: está sin medir.
+        // Red Dead Redemption 2, medido (2026-12-15): el stick siempre a fondo, A mantenido para correr y seguido para esprintar.
+        if game == "rdr2" {
+            return Tuning { trot_at: self.trot_at, sprint_at: self.sprint_at, stick_walk: 1.0, sprint: "A".into(), sprint_style: "tap".into() };
+        }
+        // De estos dos, solo lo que dicen sus controles: está sin medir.
         let (sprint, style) = match game {
-            "rdr2" => ("A", "hold"),
             "ds" | "ds2" => ("L3", "toggle"),
             _ => (self.buttons.sprint.as_str(), self.buttons.sprint_style.as_str()),
         };

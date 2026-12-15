@@ -343,7 +343,10 @@ Marchas del caballo según la cadencia:
   `python scripts/mod_rdr2.py --instalar`, la primera vez como administrador). Cada cuarto de segundo manda a BodyLink, por
   UDP en `127.0.0.1:7113`, dónde está Arthur, hacia dónde mira, su aguante y si está en combate (apuntando, disparando o a
   golpes), sin control (escenas, sentado) o a caballo; las líneas son como las de Kingdom Come. BodyLink le contesta con la
-  velocidad, y el plugin se la pone **exacta y sin saltos** (mínimo y máximo de su «move blend ratio»), no por marchas.
+  velocidad, y el plugin le pone ese tope (su «move blend ratio»). Más rápido de lo que piden los mandos no se le puede
+  hacer ir: la marcha la da BodyLink con el mando virtual y el tope la recorta. Medido en llano: con el stick a medias anda
+  a 4,8 km/h, a fondo a 7,4, con A mantenido corre a 14,5 y pulsándolo seguido esprinta a 24,4 (estilo `tap`). Cuesta arriba
+  el juego le frena: va algo más lento de lo pedido.
   Si BodyLink calla 1,5 s, Arthur vuelve a ser normal. Lo que pasa queda en `%APPDATA%\com.kobayashi82.bodylink\rdr2.log`.
 - Script Hook RDR2 (dev-c.com) no se puede redistribuir: el zip va en `mods/rdr2/terceros`, fuera del repo. Cierra el juego
   al entrar en Red Dead Online: para jugar en línea, `--quitar`.
