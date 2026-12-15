@@ -5,8 +5,6 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Config {
-    /// km/h a los que se pone al arrancar.
-    pub walk: f64,
     /// km/h al correr.
     pub run: f64,
     /// Nunca más rápido que esto, se pida lo que se pida.
@@ -15,16 +13,19 @@ pub struct Config {
     pub max_incline: f64,
     /// Desde esta velocidad real, el juego esprinta.
     pub sprint_at: f64,
-    /// A esta velocidad el stick va del todo hacia delante.
-    pub stick_full: f64,
-    /// Lo mínimo que se inclina el stick con la cinta en marcha: por debajo, muchos juegos no se mueven.
-    pub stick_min: f64,
-    /// Cuánto cambia la velocidad cada pulsación de la cruceta.
+    /// Desde esta velocidad de la cinta, el personaje trota; por debajo, anda.
+    pub trot_at: f64,
+    /// Lo que se inclina el stick para que el personaje ande (de 0 a 1). Para trotar, del todo. En Kingdom Come: Deliverance
+    /// II solo hay esas dos marchas: de 0,35 a 0,68 anda, y desde 0,8 trota (medido).
+    pub stick_walk: f64,
+    /// Cuánto cambia la velocidad cada toque del stick, o de la cruceta.
     pub step: f64,
     /// Con el stick a fondo, cuánto cambia la velocidad pedida: km/h por segundo.
     pub throttle: f64,
-    /// Lo que tarda la cinta en cambiar de velocidad, en km/h por segundo. Se mide en Probar.
+    /// Lo que acelera la cinta y lo que frena, en km/h por segundo. Al recibir una orden marca ya la velocidad pedida, aunque
+    /// tarde en llegar: la de verdad se calcula con esto, y el personaje va a ella.
     pub belt_rate: f64,
+    pub brake_rate: f64,
     pub buttons: Buttons,
 }
 
@@ -34,7 +35,7 @@ pub struct Config {
 pub struct Buttons {
     /// Atajo: a la velocidad de correr, y otra vez para volver a la de antes (con la cinta en marcha).
     pub run: String,
-    /// Modo pausa: para la cinta y devuelve el mando tal cual.
+    /// Un toque: el personaje se para y la cinta, al mínimo. Mantenido: la cinta se para y el mando pasa tal cual.
     pub pause: String,
     /// La cruceta arriba y abajo cambia la velocidad.
     pub dpad_speed: bool,
@@ -46,30 +47,36 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { walk: 4.0, run: 7.5, max_speed: 8.0, max_incline: 6.0, sprint_at: 7.0, stick_full: 5.0, stick_min: 0.35, step: 0.5, throttle: 1.0, belt_rate: 0.6, buttons: Buttons::default() }
+        Self { run: 7.5, max_speed: 8.0, max_incline: 6.0, sprint_at: 7.0, trot_at: 5.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 1.0, brake_rate: 0.5, buttons: Buttons::default() }
     }
 }
 
 impl Default for Buttons {
     fn default() -> Self {
-        Self { run: "L3".into(), pause: "Asistente".into(), dpad_speed: true, sprint: "L3".into(), sprint_style: "hold".into() }
+        Self { run: "L3".into(), pause: "Stadia".into(), dpad_speed: false, sprint: "L3".into(), sprint_style: "hold".into() }
     }
 }
 
 impl Config {
+    /// Cuánto se inclina el stick para que el personaje acompañe a la cinta a estos km/h. `trotting`: ya iba trotando, y en el
+    /// borde no cambia de marcha a cada momento.
+    pub fn stick(&self, speed: f64, trotting: bool) -> f64 {
+        if speed >= self.trot_at - if trotting { 0.3 } else { 0.0 } { 1.0 } else { self.stick_walk }
+    }
+
     /// Lo que no tiene sentido, a algo que sí: velocidades dentro de lo que da la cinta y en orden.
     pub fn fixed(mut self) -> Self {
         let d = Self::default();
         let ok = |v: f64, lo: f64, hi: f64, def: f64| if v.is_finite() { v.clamp(lo, hi) } else { def };
         self.max_speed = ok(self.max_speed, 0.8, 12.0, d.max_speed);
-        self.walk = ok(self.walk, 0.8, self.max_speed, d.walk);
-        self.run = ok(self.run, self.walk, self.max_speed, d.run);
+        self.run = ok(self.run, 0.8, self.max_speed, d.run);
         self.sprint_at = ok(self.sprint_at, 0.8, 12.0, d.sprint_at);
         self.max_incline = ok(self.max_incline, 0.0, 15.0, d.max_incline);
-        self.stick_full = ok(self.stick_full, 1.0, 12.0, d.stick_full);
-        self.stick_min = ok(self.stick_min, 0.0, 1.0, d.stick_min);
+        self.trot_at = ok(self.trot_at, 0.8, 12.0, d.trot_at);
+        self.stick_walk = ok(self.stick_walk, 0.1, 1.0, d.stick_walk);
         self.step = ok(self.step, 0.1, 2.0, d.step);
         self.throttle = ok(self.throttle, 0.2, 3.0, d.throttle);
+        self.brake_rate = ok(self.brake_rate, 0.05, 5.0, d.brake_rate);
         self.belt_rate = ok(self.belt_rate, 0.05, 5.0, d.belt_rate);
         self
     }

@@ -5,6 +5,7 @@
 
 mod enlace;
 mod hidhide;
+mod juego;
 mod mandos;
 mod stadia;
 
@@ -14,7 +15,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bodylink_core::{Belt, Order, config::Config, motor::Motor, pad::Pad, sim::Sim};
+use bodylink_core::{Belt, Order, config::Config, game::Game, motor::Motor, pad::Pad, sim::Sim};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 use tokio::sync::mpsc::UnboundedSender;
@@ -39,6 +40,7 @@ pub struct App {
     motor: Mutex<Motor>,
     sim: Mutex<Option<Sim>>,
     ordenes: UnboundedSender<Order>,
+    juego: juego::Juego,
 }
 
 /// Lo de cada vuelta, para la pantalla.
@@ -55,6 +57,8 @@ struct Vivo {
     nota: Option<String>,
     /// Lo que pide vibrar el juego: motor grande y pequeño.
     vibra_juego: (u8, u8),
+    /// Lo que cuenta el mod del juego.
+    game: Option<Game>,
     ordenes: Vec<String>,
 }
 
@@ -95,15 +99,8 @@ fn bucle(handle: AppHandle) {
             Some(s) => Some(s.tick(now)),
             None => app.enlace.lock().unwrap().belt,
         };
-        let (out, medido) = {
-            let mut m = app.motor.lock().unwrap();
-            let out = m.step(now, real.map(|r| r.1), belt, &c);
-            (out, m.measured.take())
-        };
-        if let Some(r) = medido {
-            app.config.lock().unwrap().belt_rate = r;
-            let _ = guarda(&app);
-        }
+        let game = app.juego.ultimo();
+        let out = app.motor.lock().unwrap().step(now, real.map(|r| r.1), belt, game, &c);
         let error = match virt.as_mut() {
             Ok(v) => v.manda(&out.pad).err(),
             Err(e) => Some(e.clone()),
@@ -142,6 +139,7 @@ fn bucle(handle: AppHandle) {
             v.virtual_slot = slot_virtual;
             v.virtual_error = error;
             v.vibra_juego = juego;
+            v.game = game;
             v.belt = belt;
             v.nota = out.note.map(str::to_string);
             for o in &out.orders {
@@ -202,11 +200,6 @@ fn boton_sim(app: tauri::State<App>, cual: String) {
     }
 }
 
-#[tauri::command]
-fn mide(app: tauri::State<App>) -> Result<(), String> {
-    if app.motor.lock().unwrap().measure(ahora()) { Ok(()) } else { Err("la cinta tiene que estar en marcha, y sin pausa".into()) }
-}
-
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
@@ -220,15 +213,15 @@ fn main() {
             let config = std::fs::read_to_string(&ruta).ok().and_then(|t| serde_json::from_str::<Config>(&t).ok()).unwrap_or_default().fixed();
             let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
             app.manage(App {
-                motor: Mutex::new(Motor::new(&config)), config: Mutex::new(config), ruta, enlace: Default::default(), vivo: Default::default(),
-                sim: Mutex::new(None), ordenes: tx,
+                motor: Mutex::new(Motor::new()), config: Mutex::new(config), ruta, enlace: Default::default(), vivo: Default::default(),
+                sim: Mutex::new(None), ordenes: tx, juego: juego::Juego::arranca(),
             });
             tauri::async_runtime::spawn(enlace::vigila(app.handle().clone(), rx));
             let h = app.handle().clone();
             std::thread::spawn(move || bucle(h));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, pausa, simula, boton_sim, mide, hidhide::oculto])
+        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, pausa, simula, boton_sim, hidhide::oculto])
         .run(tauri::generate_context!())
         .expect("no se ha podido abrir BodyLink");
 }

@@ -5,6 +5,8 @@ use crate::{Belt, Order, Phase};
 
 /// La cuenta atrás de la MERACH antes de moverse.
 const COUNTDOWN: i64 = 3000;
+/// Tras recibir una orden, la cinta no manda datos en este rato (medido en la de verdad).
+const MUTE: i64 = 1500;
 /// A la que sale al arrancar.
 const FIRST: f64 = 0.8;
 
@@ -19,13 +21,15 @@ pub struct Sim {
     ms: i64,
     since: i64,
     last: i64,
+    mute_until: i64,
+    sent: Belt,
     /// km/h por segundo.
     pub rate: f64,
 }
 
 impl Sim {
     pub fn new(rate: f64, now: i64) -> Self {
-        Self { phase: Phase::Idle, speed: 0.0, target: 0.0, incline: 0.0, target_incline: 0.0, meters: 0.0, ms: 0, since: now, last: now, rate }
+        Self { phase: Phase::Idle, speed: 0.0, target: 0.0, incline: 0.0, target_incline: 0.0, meters: 0.0, ms: 0, since: now, last: now, mute_until: 0, sent: Belt { at: now, ..Belt::default() }, rate }
     }
 
     /// Como el botón de arranque de la cinta, o la orden de arrancar.
@@ -43,6 +47,7 @@ impl Sim {
     }
 
     pub fn order(&mut self, o: Order, now: i64) {
+        self.mute_until = now + MUTE;
         match o {
             Order::Start => self.start(now),
             Order::Set { speed, incline } if self.phase == Phase::Running => {
@@ -84,7 +89,11 @@ impl Sim {
             self.ms += (dt * 1000.0) as i64;
         }
         // Como la de verdad, de 0,1 en 0,1.
-        Belt { phase: self.phase, speed: (self.speed * 10.0).round() / 10.0, incline: self.incline.round(), meters: self.meters.floor(), seconds: self.ms / 1000, at: now }
+        if now < self.mute_until {
+            return self.sent;
+        }
+        self.sent = Belt { phase: self.phase, speed: (self.speed * 10.0).round() / 10.0, incline: self.incline.round(), meters: self.meters.floor(), seconds: self.ms / 1000, at: now };
+        self.sent
     }
 }
 

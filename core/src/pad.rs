@@ -29,10 +29,10 @@ pub mod b {
 }
 
 /// Los nombres que se usan en la configuración y en la pantalla.
-pub const NAMES: [(&str, u32); 16] = [
+pub const NAMES: [(&str, u32); 17] = [
     ("A", b::A), ("B", b::B), ("X", b::X), ("Y", b::Y), ("LB", b::LB), ("RB", b::RB), ("View", b::BACK), ("Menu", b::START),
     ("L3", b::L3), ("R3", b::R3), ("Arriba", b::UP), ("Abajo", b::DOWN), ("Izquierda", b::LEFT), ("Derecha", b::RIGHT),
-    ("Asistente", b::ASSIST), ("Captura", b::CAPTURE),
+    ("Stadia", b::GUIDE), ("Asistente", b::ASSIST), ("Captura", b::CAPTURE),
 ];
 
 pub fn button(name: &str) -> u32 {

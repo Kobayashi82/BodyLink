@@ -51,11 +51,12 @@ function Resumen({ e, ir }: { e: Estado; ir: (v: Vista) => void }) {
         <Luz ok={!!v.real} titulo="Mando real">{v.real ? `Conectado: ${v.fuente}.` : "No se ve ninguno. El de Stadia se lee directamente: enciéndelo (botón Stadia)."}</Luz>
         <Luz ok={!v.virtualError} titulo="Mando virtual">{v.virtualError ?? `Listo${v.virtualSlot !== null ? ` (XInput ${v.virtualSlot + 1})` : ""}. Es el que debe usar el juego.`}</Luz>
         {o && <Luz ok={!o.instalado ? null : o.activo && o.permitido && o.mando} titulo="Ocultar el mando real (HidHide)">{!o.instalado ? "Sin instalar. Hace falta para jugar, para que el juego no vea dos mandos. Para probar aquí, no." : !o.activo ? "Instalado, pero apagado: el juego verá los dos mandos." : !o.mando ? "Encendido, pero el mando de Stadia no está en su lista de ocultos." : !o.permitido ? "Falta dar permiso a BodyLink en su lista de programas." : "El juego solo ve el virtual."}</Luz>}
+        <Juego e={e} />
       </div>
       <div className="bloque ahora">
-        <div><small>Ahora</small><strong>{m.paused ? "En pausa" : b?.phase === "running" ? (m.mode === "run" ? (m.sprinting ? "Corriendo" : "Acelerando para correr") : "Andando") : "Cinta parada"}</strong></div>
+        <div><small>Ahora</small><strong>{m.paused ? "En pausa" : m.free ? "Mando normal" : b?.phase === "running" ? m.standing ? "Quieto, con la cinta al mínimo" : (m.mode === "run" ? (m.sprinting ? "Corriendo" : "Acelerando para correr") : "Andando") : "Cinta parada"}</strong></div>
         <div><small>Velocidad pedida</small><strong>{b?.phase === "running" ? `${num(m.target)} km/h` : "—"}</strong></div>
-        <div><small>Cinta</small><strong>{b ? `${num(b.speed)} km/h · ${num(b.incline, 0)} %` : "—"}</strong></div>
+        <div><small>Cinta</small><strong>{b ? `${num(b.phase === "running" ? m.real : b.speed)} km/h · ${num(b.incline, 0)} %` : "—"}</strong></div>
       </div>
       {v.nota && <p className="nota-viva">{v.nota}</p>}
       {k.error && !e.sim && <p className="error">K-Fitness dice: {k.error}</p>}
@@ -65,13 +66,16 @@ function Resumen({ e, ir }: { e: Estado; ir: (v: Vista) => void }) {
   );
 }
 
+/** Lo que cuenta el mod del juego. */
+function Juego({ e }: { e: Estado }) {
+  const g = e.vivo.game;
+  return <Luz ok={g ? true : null} titulo="El juego">{!g ? "No cuenta nada: está cerrado, en un menú, o sin el mod." : `${g.dialog ? "En un diálogo" : g.combat ? "En combate" : g.mounted ? "A caballo" : "Andando por ahí"}, a ${num(g.speed)} km/h.${e.motor.fleeing ? " Sigues corriendo: toca el botón de parar para pelear." : ""}`}</Luz>;
+}
+
 /** Los dos mandos en directo y la cinta, de verdad o simulada. */
 function Probar({ e }: { e: Estado }) {
   const { vivo: v, motor: m } = e;
   const b = v.belt;
-  const [msg, setMsg] = useState("");
-  const [rate, setRate] = useState<number>();
-  useEffect(() => void invoke<Config>("config").then((c) => setRate(c.beltRate)), [m.measuring]);
   return (
     <>
       <h1>Probar</h1>
@@ -100,11 +104,6 @@ function Probar({ e }: { e: Estado }) {
             <button className="go b" onClick={() => invoke("boton_sim", { cual: "parar" })}>Parar</button>
           </div>
         )}
-        <div className="fila">
-          <button className="go b" disabled={m.measuring} onClick={() => invoke("mide").then(() => setMsg(""), (x) => setMsg(String(x)))}>{m.measuring ? "Midiendo…" : "Medir la cinta"}</button>
-          <span className="soft">Lo que tarda en cambiar de velocidad: {rate ? `${num(rate, 2)} km/h por segundo` : "—"}. Se mide pasando de 3 a 6 km/h.</span>
-        </div>
-        {msg && <p className="error">{msg}</p>}
         {v.nota && <p className="nota-viva">{v.nota}</p>}
         <p className="soft">Órdenes a la cinta: {v.ordenes.length ? v.ordenes.join(" · ") : "ninguna todavía"}.</p>
       </div>
@@ -112,10 +111,10 @@ function Probar({ e }: { e: Estado }) {
         <h2>Cómo probarlo</h2>
         <ol>
           <li>Pulsa «Usar una simulada» y mantén el stick izquierdo adelante casi un segundo: la cinta arranca, con su cuenta atrás. El mando vibra (el de Stadia por Bluetooth, no: Windows no le deja).</li>
-          <li>Al moverse, sube sola a la velocidad de andar. Con el stick, adelante sube y atrás baja; al soltarlo, se queda.</li>
+          <li>Se queda al mínimo, con el personaje quieto. Con el stick, adelante anda y sube, y atrás baja; al soltarlo, se queda.</li>
           <li>Al pasar de la velocidad de esprintar, el sprint del virtual se enciende solo. Pulsar el stick (L3) salta a la de correr, y otra vez vuelve.</li>
-          <li>Atrás hasta el mínimo, y seguir: la cinta se para. Suelta, tira otra vez atrás, y el personaje anda hacia atrás.</li>
-          <li>El botón del Asistente (el de Stadia, que ningún juego usa) es la pausa: para la cinta y deja pasar el mando tal cual.</li>
+          <li>Atrás hasta el mínimo: el personaje se para y la cinta sigue, despacio. Suelta, tira otra vez atrás, y anda hacia atrás.</li>
+          <li>El botón central de Stadia: un toque, el personaje quieto y la cinta al mínimo. Mantenido, la cinta se para y el mando pasa tal cual; otro toque, y vuelve.</li>
         </ol>
       </div>
     </>
@@ -153,7 +152,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
       {vista === "mando" ? (
         <div className="ajustes">
           {btn("run", "Saltar a correr", "Con la cinta en marcha, la pone a la velocidad de correr; otra vez, vuelve a la de antes. No llega al juego.")}
-          {btn("pause", "Pausa", "Para la cinta y deja pasar el mando tal cual (combate, diálogos, inventario). No llega al juego.")}
+          {btn("pause", "Parar", "Un toque: el personaje se para y la cinta va al mínimo. Mantenido: la cinta se para y el mando pasa tal cual. No llega al juego.")}
           {btn("sprint", "Esprintar en el juego", "El botón que pulsa el mando virtual cuando la cinta, de verdad, pasa de la velocidad de esprintar.")}
           <div className="ajuste">
             <div><h3>Cómo esprinta el juego</h3><p className="soft">Hay juegos en que se mantiene pulsado y otros en que se pulsa una vez para empezar y otra para acabar.</p></div>
@@ -163,20 +162,20 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
             <div><h3>Cruceta arriba y abajo</h3><p className="soft">Con la cinta en marcha, sube o baja la velocidad a pasos. Mientras, no llegan al juego.</p></div>
             <button className={`go b ${c.buttons.dpadSpeed ? "si" : ""}`} role="switch" aria-checked={c.buttons.dpadSpeed} onClick={() => guarda({ ...c, buttons: { ...c.buttons, dpadSpeed: !c.buttons.dpadSpeed } })}>{c.buttons.dpadSpeed ? "Sí" : "No"}</button>
           </div>
-          <p className="soft">El stick izquierdo es el acelerador: adelante arranca la cinta y sube la velocidad; atrás la baja y, al mínimo, la para. Para parar de golpe, la pausa.</p>
+          <p className="soft">El stick izquierdo es el acelerador: adelante arranca la cinta y sube la velocidad; atrás la baja y, al mínimo, el personaje se para. La cinta solo se para manteniendo el botón de parar. En combate, en un diálogo o a caballo, el mando pasa tal cual.</p>
         </div>
       ) : (
         <div className="ajustes">
-          {num1("walk", "Andar", 0.1, "km/h", "A la que se pone al arrancar. Después manda el stick, o los botones de la propia cinta.")}
           {num1("run", "Correr", 0.1, "km/h", "A la que salta al pulsar el stick.")}
           {num1("sprintAt", "Esprintar desde", 0.1, "km/h", "El juego esprinta cuando la cinta, de verdad, pasa de aquí.")}
           {num1("maxSpeed", "Velocidad máxima", 0.1, "km/h", "Nunca más rápido, se pida lo que se pida. Si va más rápida, se baja.")}
           {num1("maxIncline", "Inclinación máxima", 1, "%", "Si la cinta pasa de aquí, se baja.", 0)}
-          {num1("stickFull", "Stick del todo a", 0.1, "km/h", "A esta velocidad el personaje va a tope; por debajo, en proporción.")}
-          {num1("stickMin", "Stick mínimo", 0.05, "", "Lo menos que se inclina con la cinta en marcha (de 0 a 1): por debajo, muchos juegos no se mueven.", 2)}
+          {num1("trotAt", "Trotar desde", 0.1, "km/h", "Por debajo, el personaje anda; desde aquí, trota.")}
+          {num1("stickWalk", "Stick al andar", 0.05, "", "Lo que se inclina (de 0 a 1) para que el personaje ande. En Kingdom Come II, entre 0,35 y 0,7.", 2)}
           {num1("throttle", "Fuerza del acelerador", 0.1, "km/h/s", "Con el stick a fondo, lo que cambia la velocidad cada segundo. La cinta no va más deprisa de lo que da.")}
-          {num1("step", "Paso de la cruceta", 0.1, "km/h", "Lo que cambia cada pulsación.")}
-          <div className="ajuste"><div><h3>Lo que tarda la cinta</h3><p className="soft">Se mide en Probar, con la cinta en marcha. Sirve para la cinta simulada.</p></div><b>{num(c.beltRate, 2)} km/h por segundo</b></div>
+          {num1("step", "Escalón", 0.1, "km/h", "Lo que cambia cada toque del stick (o de la cruceta). Mantenido, sigue cambiando.")}
+          {num1("beltRate", "Lo que acelera la cinta", 0.1, "km/h/s", "La cinta marca ya la velocidad pedida aunque tarde en llegar: el personaje acelera a este ritmo.")}
+          {num1("brakeRate", "Lo que frena la cinta", 0.1, "km/h/s", "Lo mismo al frenar. Si el personaje se para antes que tú, bájalo; si se para después, súbelo.")}
         </div>
       )}
       {msg && <p className="error">{msg}</p>}

@@ -103,20 +103,29 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 - **Arrancar**: con la cinta parada, mantener el stick adelante casi un segundo. No con la llave quitada (dos vibraciones)
   ni en modo pausa. La cuenta atrás de la cinta sale siempre (unos 3 segundos; probado de cuatro formas el 15-12-2026):
   el mando vibra cada segundo y otra vez al moverse. Tirar hacia atrás en la cuenta atrás la cancela. Sale a 0,8 km/h y
-  sube sola a la velocidad de andar. El mando de Stadia por Bluetooth no vibra en Windows; por cable, sí.
+  se queda al mínimo. El mando de Stadia por Bluetooth no vibra en Windows; por cable, sí.
 - **La vibración del juego** llega al mando virtual, y BodyLink la pasa al real.
-- **Acelerar y frenar**: adelante sube la velocidad y atrás la baja, más deprisa cuanto más se empuja; al soltar, se
-  queda. Lo pedido no se aleja más de 1 km/h de lo que marca la cinta, para que al soltar no siga cambiando sola.
-- **Parar**: atrás hasta el mínimo, y seguir medio segundo. De golpe, con la pausa.
-- **Hacia atrás y colocarse**: con la cinta parada, atrás y los lados pasan al juego; adelante, no: el personaje anda
-  cuando anda la cinta. Tras pararla con el stick hay que soltarlo antes de que vaya hacia atrás.
-- **Andar**: el stick virtual se inclina en proporción a la velocidad real. Si la cámara no ve pasos, volverá a reposo.
+- **La cinta no se para sola** (decidido el 15-12-2026, por la cuenta atrás): con el personaje quieto va al mínimo, y al
+  empujar el stick anda al momento.
+- **Acelerar y frenar**: cada toque del stick sube o baja un escalón (0,5 km/h); mantenido, sigue cambiando poco a poco; al
+  soltar, se queda. Atrás hasta el mínimo, el personaje se para. Tras soltar, atrás es andar hacia atrás.
+- **El botón central de Stadia**: un toque, el personaje quieto y la cinta al mínimo; mantenido, la cinta se para y el
+  mando pasa tal cual. Otro toque sale de ahí.
+- **Combate, diálogo y a caballo** (lo cuenta el mod): el mando pasa tal cual y la cinta va al mínimo. Segundo y medio
+  después de acabar, vuelve el modo cinta. Si el combate empieza **corriendo**, se sigue corriendo, para poder huir, hasta
+  que acabe o se toque el botón.
+- **La velocidad del personaje**: Henry solo tiene tres marchas (medido el 15-12-2026): anda a 6,6 km/h con el stick entre
+  0,35 y 0,68, trota a 12 desde 0,8 y esprinta a 22. Anda hasta 5,5 km/h de la cinta, trota desde ahí y esprinta desde 7.
+  Para que vaya de verdad a la velocidad de la cinta habría que escalarla desde el mod (`pl_movement.speedScale`, por
+  probar).
 - **Correr**: el juego esprinta solo cuando la cinta, de verdad, pasa de la velocidad de esprintar; el mando vibra. Al
   pedir menos, el sprint se suelta al momento. Pulsar el stick (L3) salta a la velocidad de correr, y otra vez vuelve.
-- **La cruceta** arriba y abajo cambia la velocidad de 0,5 en 0,5 km/h.
+- **Órdenes a la cinta**: tras cada una calla 1,5 segundos, y con órdenes seguidas no manda ni un dato (medido). Se espera
+  a que conteste antes de mandar otra, y los cambios con el stick van a saltos de 0,5 km/h.
 - **Los botones de la propia cinta** también valen: la velocidad que pongan pasa a ser la pedida.
-- **La regla**: lo que acelera espera a la cinta; lo que frena va enseguida.
-- **Seguridad**: si se pierde K-Fitness o la cinta deja de mandar datos 2 segundos, stick a cero y se pide parar.
+- **La regla**: el personaje va con la cinta, al acelerar y al frenar. La cinta marca la velocidad pedida al instante, así
+  que la de verdad se calcula: acelera 1 km/h por segundo y frena 0,5 (medido con sus botones; se ajusta en Cinta).
+- **Seguridad**: si se pierde K-Fitness o la cinta deja de mandar datos 4 segundos, stick a cero y se pide parar.
 
 ### Conexión con K-Fitness
 

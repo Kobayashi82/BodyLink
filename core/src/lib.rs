@@ -4,6 +4,7 @@
 //! las órdenes para la cinta. Así se prueba sin nada conectado.
 
 pub mod config;
+pub mod game;
 pub mod motor;
 pub mod pad;
 pub mod sim;

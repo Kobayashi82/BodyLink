@@ -5,7 +5,7 @@
 -- El juego ejecuta scripts/mods/<id del mod>.lua al final, con todo montado. Lo de Scripts/Startup corre antes, y ahí ni
 -- los temporizadores ni los avisos de UIAction llegan nunca (probado).
 -- No cambia nada del juego. Formato de cada línea:
---   [BodyLink] pos <x> <y> <z> c=<combate> d=<diálogo> m=<a caballo>      (1 sí, 0 no, -1 no se sabe)
+--   [BodyLink] pos <x> <y> <z> c=<combate> d=<diálogo> m=<a caballo> t=<segundos>      (1 sí, 0 no, -1 no se sabe)
 -- Al empezar escribe también qué funciones del juego encuentra ([BodyLink] prueba ...), para saber qué se puede usar.
 
 BodyLink = BodyLink or {}
@@ -62,7 +62,7 @@ function BodyLink.Mira()
       local lejos = not a or math.abs(pos.x - a.x) + math.abs(pos.y - a.y) + math.abs(pos.z - a.z) > BodyLink.paso
       BodyLink.callado = (BodyLink.callado or 0) + BodyLink.ms
       if lejos or estado ~= BodyLink.estado or BodyLink.callado >= BodyLink.latido then
-        log(string.format("pos %.2f %.2f %.2f c=%d d=%d m=%d", pos.x, pos.y, pos.z, c, d, m))
+        log(string.format("pos %.2f %.2f %.2f c=%d d=%d m=%d t=%.2f", pos.x, pos.y, pos.z, c, d, m, os.clock()))
         BodyLink.ultima = { x = pos.x, y = pos.y, z = pos.z }
         BodyLink.estado = estado
         BodyLink.callado = 0

@@ -4,7 +4,7 @@
     <name>BodyLink</name>
     <description>Escribe en kcd.log dónde está el personaje y qué está haciendo (combate, diálogo, a caballo), para que BodyLink ajuste la cinta de andar. No cambia nada del juego.</description>
     <author>Kobayashi82</author>
-    <version>0.2.3</version>
+    <version>0.2.4</version>
     <modid>bodylink</modid>
     <modifies_level>false</modifies_level>
     <created_on>2026-12-15</created_on>
