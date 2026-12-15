@@ -40,7 +40,9 @@ pub struct Sam {
 /// Death Stranding 2 (Steam 1.10.89.0, compilación 23923251), con las direcciones del mod «Sam Overhaul» de
 /// gutzufuss1477 (`construction_shelter.cpp`, `probeSpatial`): gestor en ejecutable+0x0623DF40 → filas (+0x40) → la primera →
 /// el jugador (+0x48), comprobado por su tabla virtual → la posición, 3 f64 en +0xE8 (z arriba). El giro, por analogía con
-/// el primero, 9 f32 justo detrás (+0x100); si no tiene sentido, se deja sin rumbo y la cuesta sale de por dónde va.
+/// el primero, 9 f32 justo detrás (+0x100); si no tiene sentido, se deja sin rumbo y la cuesta sale de por dónde va. En un
+/// vehículo, su padre en +0x90 (el +0x70 del primero, desplazado como la posición), vacío a pie: encontrado comparando a Sam
+/// subido y bajado dos veces (2026-12-15).
 fn lee2(p: &Proceso) -> Option<Sam> {
     let gestor = p.puntero(p.base + 0x0623_DF40)?;
     let filas = p.puntero(gestor + 0x40)?;
@@ -58,7 +60,8 @@ fn lee2(p: &Proceso) -> Option<Sam> {
     let fila1 = (giro[3] as f64, giro[4] as f64, giro[5] as f64);
     let unidad = (fila1.0 * fila1.0 + fila1.1 * fila1.1 + fila1.2 * fila1.2 - 1.0).abs() < 0.05;
     let rumbo = (unidad && fila1.0.abs() + fila1.1.abs() > 0.01).then(|| fila1.1.atan2(fila1.0).to_degrees());
-    Some(Sam { pos, rumbo, vehiculo: false, aguante: None })
+    let vehiculo = p.lee::<u64>(j + 0x90).is_some_and(|v| v != 0);
+    Some(Sam { pos, rumbo, vehiculo, aguante: None })
 }
 
 fn lee(p: &Proceso) -> Option<Sam> {

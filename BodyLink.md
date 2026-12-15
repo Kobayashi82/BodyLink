@@ -340,7 +340,8 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
   14,5 km/h; L3 esprinta a 21 sin exoesqueleto y a 32 con él (el sprint no se corrige: es todo o nada).
   El modo andar del teclado (Control, y su «sensibilidad», que es lo que cambia el mod 84 en un byte: base+0x6281F68 → +0xA0
   → +0x1F) va de 5 a 13 km/h: no baja de 5, así que no se usa (decidido con el usuario). Ese modo, si se queda activado,
-  limita a Sam a 6: hay que quitarlo. Sin leer aún: aguante, vehículos. Necesita el PlayStation PC SDK Runtime instalado.
+  limita a Sam a 6: hay que quitarlo. En un vehículo: su padre en +0x90 (encontrado comparando a Sam subido y bajado). Sin
+  leer aún: aguante. Necesita el PlayStation PC SDK Runtime instalado.
 - **On the Beach** (`DS2.exe`): sin Denuvo y con cargador de ASI. Código publicado en `gutzufuss1477/DS2-Mods` (versión
   1.10.89.0), pero la posición de Sam no aparece ahí. Hay tablas de Cheat Engine con coordenadas y velocidad en FearLess.
   El mod 84 de Nexus pone la velocidad de andar de 1 a 100, así que el juego admite velocidades intermedias.
