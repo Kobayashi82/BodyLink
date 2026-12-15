@@ -64,6 +64,9 @@ Proyecto separado de **K-Fitness**. Primer objetivo: **Kingdom Come: Deliverance
 
 ## 3. Arquitectura de software
 
+- **Lenguaje** (decidido el 15-12-2026): **Rust** para el programa del PC, como K-Fitness (puede compartir su código de
+  dispositivos); **Kotlin** para la app de los móviles. Python, solo para scripts sueltos (calibración).
+
 ### Mando virtual (sin mods)
 
 - **ViGEmBus** crea un mando de Xbox virtual.
@@ -87,7 +90,8 @@ Proyecto separado de **K-Fitness**. Primer objetivo: **Kingdom Come: Deliverance
   no se conecta a la cinta por Bluetooth: habla con K-Fitness.
 - Enlace local en `127.0.0.1:7111`, una línea de JSON por mensaje. K-Fitness manda `hello` y los datos de la cinta (fase,
   velocidad, inclinación, metros, segundos, unas dos veces por segundo). BodyLink pide `set` (velocidad o inclinación) y
-  `stop`. **Arrancar, nunca**: la cinta la arranca quien está encima.
+  `stop`. **Arrancar, nunca**: la cinta la arranca quien está encima. **Los límites (velocidades máximas, inclinación)
+  los pone BodyLink**: K-Fitness solo recorta a lo que da la cinta.
 - Protocolo completo: `docs/enlace.md` del repo de K-Fitness. Lo que se anda jugando cuenta en K-Fitness (plan, ruta e
   historial).
 - Las cámaras: la app de los móviles manda los puntos a K-Fitness, que los reparte por el mismo enlace (`pose`, `steps`).
