@@ -322,8 +322,12 @@ impl Motor {
         let ours = pause | hands;
         out.pad.buttons &= !ours;
         let asked = std::mem::take(&mut self.ask_hands);
-        if (asked || hands != 0 && pressed & hands != 0) && !self.paused {
-            if self.hands {
+        if asked || hands != 0 && pressed & hands != 0 {
+            if self.paused {
+                // Parada con el botón: de la pausa a manos libres, sin arrancarla.
+                (self.paused, self.hands, self.wait_release) = (false, true, true);
+                out.beep = Some(Beep::HandsOn);
+            } else if self.hands {
                 self.leave_hands(&mut out);
             } else {
                 self.hands = true;
@@ -923,6 +927,25 @@ mod tests {
         r.hold(50, 0, 0.0);
         r.hold(50, b::GUIDE, 0.0);
         assert!(!r.m.hands && !r.m.free && r.m.standing && !r.m.paused && !r.stopped());
+    }
+
+    #[test]
+    fn hands_free_also_from_the_pause() {
+        let mut r = Rig::at(3.0);
+        r.hold(1000, b::GUIDE, 0.0);
+        r.hold(8000, 0, 0.0);
+        assert!(r.m.paused && r.stopped());
+        r.orders.clear();
+        let (o, _) = r.hold(10, b::ASSIST, 0.0);
+        assert!(!r.m.paused && r.m.hands && o.beep == Some(Beep::HandsOn));
+        let (o, _) = r.hold(3000, 0, 1.0);
+        assert!(r.orders.is_empty() && o.pad.ly == axis(1.0), "el mando tal cual, y la cinta sigue parada");
+        r.hold(100, 0, 0.0);
+        r.hold(10, b::ASSIST, 0.0);
+        assert!(!r.m.hands);
+        r.hold(100, 0, 0.0);
+        r.hold(1000, 0, 1.0);
+        assert_eq!(r.orders, [Order::Start], "otra vez: modo cinta, y adelante la arranca");
     }
 
     #[test]

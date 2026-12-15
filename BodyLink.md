@@ -132,7 +132,8 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 - **El botón central de Stadia**: un toque, el personaje quieto y la cinta al mínimo; mantenido, la cinta se para y el
   mando pasa tal cual. Otro toque sale de ahí.
 - **Manos libres** (el Asistente): el mando pasa tal cual y la cinta va al mínimo, para coger flores o andar por una casa.
-  Otro toque, o el botón central, vuelve a la cinta con el personaje quieto. Pita agudo al entrar y grave al salir.
+  Otro toque, o el botón central, vuelve a la cinta con el personaje quieto. Pita agudo al entrar y grave al salir. Con la
+  cinta parada por el botón central, el Asistente también vale: sale de la pausa a manos libres, sin arrancarla.
 - **Combate, diálogo y a caballo** (lo cuenta el mod): el mando pasa tal cual y la cinta va al mínimo. Segundo y medio
   después de acabar, vuelve el modo cinta. Si el combate empieza **corriendo**, se sigue corriendo, para poder huir, hasta
   que acabe o se toque el botón.
