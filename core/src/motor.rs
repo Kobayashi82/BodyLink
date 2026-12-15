@@ -505,7 +505,7 @@ impl Motor {
                 self.standing = self.target <= MIN;
             }
         }
-        // Un segundo atrás: al mínimo, y sigue andando. Para pararse, soltar y volver a tirar.
+        // Un segundo atrás: al mínimo de una vez, y sigue andando.
         if forward < -DEAD && !self.wait_release && !self.standing && self.target > MIN {
             if now - *self.back_since.get_or_insert(now) >= BACK_HOLD {
                 (self.target, self.wait_release, whole) = (MIN, true, true);
@@ -526,12 +526,9 @@ impl Motor {
                 self.throttle(forward, dt, belt.speed, c);
                 self.jumped &= self.target == before;
             }
+            // Atrás nunca le para (decisión del usuario): al mínimo, sigue andando despacio. Se para con el botón central.
             if forward > DEAD {
                 self.standing = false;
-            } else if forward < -DEAD && self.target <= MIN {
-                // Al mínimo: el personaje se para. Para ir hacia atrás, soltar y volver a tirar.
-                self.stand();
-                self.wait_release = true;
             }
         }
         if self.target < c.trot_at {
@@ -845,7 +842,7 @@ mod tests {
     }
 
     #[test]
-    fn back_to_the_minimum_he_stands_but_the_belt_goes_on() {
+    fn back_never_stands_him_the_central_button_does() {
         let mut r = Rig::at(5.0);
         r.hold(900, 0, -1.0);
         assert!(r.m.target > 3.0, "menos de un segundo: baja poco a poco ({})", r.m.target);
@@ -853,9 +850,11 @@ mod tests {
         assert_eq!((b.phase, b.speed, r.m.target), (Phase::Running, MIN, MIN), "un segundo: al mínimo de una vez");
         assert!(!r.m.standing && o.pad.ly > 0, "y sigue andando, aunque no se suelte");
         r.hold(100, 0, 0.0);
-        let (o, b) = r.hold(1000, 0, -1.0);
-        assert_eq!((b.phase, b.speed, o.pad.ly), (Phase::Running, MIN, 0), "soltar y tirar al mínimo: se para");
-        assert!(r.m.standing && !r.stopped());
+        let (o, b) = r.hold(3000, 0, -1.0);
+        assert!(!r.m.standing && o.pad.ly > 0 && b.speed == MIN && !r.stopped(), "soltar y tirar al mínimo: tampoco se para");
+        r.hold(100, b::GUIDE, 0.0);
+        r.hold(5000, 0, 0.0);
+        assert!(r.m.standing, "se para con el botón central");
         r.hold(100, 0, 0.0);
         let (o, _) = r.hold(100, 0, -1.0);
         assert_eq!(o.pad.ly, axis(-1.0), "soltar y tirar: hacia atrás");

@@ -39,7 +39,7 @@ Para jugar hace falta también [HidHide](https://github.com/nefarius/HidHide), p
 oculta el mando en su programa y se da permiso a `BodyLink.exe`. La pestaña **Estado** dice si está bien puesto.
 
 El stick izquierdo es el acelerador: adelante, mantenido, arranca la cinta; después sube la velocidad, y atrás la baja
-(un segundo atrás, al mínimo de una vez; en el mínimo, atrás para al personaje).
+(un segundo atrás, al mínimo de una vez). Al personaje lo para el botón central.
 
 Al cerrar la ventana, BodyLink sigue junto al reloj. Para cerrarlo, clic derecho en su icono y **Salir**: antes para la cinta.
 

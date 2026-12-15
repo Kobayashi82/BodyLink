@@ -127,8 +127,8 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 - **La cinta no se para sola** (decidido el 15-12-2026, por la cuenta atrás): con el personaje quieto va al mínimo, y al
   empujar el stick anda al momento.
 - **Acelerar y frenar**: cada toque del stick sube o baja un escalón (0,5 km/h); mantenido, sigue cambiando poco a poco; al
-  soltar, se queda. Atrás mantenido un segundo, al mínimo de una vez, y el personaje sigue andando. Ya en el mínimo, atrás
-  lo para; tras soltar, atrás es andar hacia atrás.
+  soltar, se queda. Atrás mantenido un segundo, al mínimo de una vez. Atrás nunca para al personaje (decisión del usuario):
+  en el mínimo sigue andando despacio; se para con el botón central, y quieto, atrás es andar hacia atrás.
 - **El botón central de Stadia**: un toque, el personaje quieto y la cinta al mínimo; mantenido, la cinta se para y el
   mando pasa tal cual. Otro toque sale de ahí.
 - **Manos libres** (el Asistente): el mando pasa tal cual y la cinta va al mínimo, para coger flores o andar por una casa.

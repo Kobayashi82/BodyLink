@@ -39,7 +39,7 @@ or a game. To play, [HidHide](https://github.com/nefarius/HidHide) is also neede
 gamepad: hide it in HidHide's own program and allow `BodyLink.exe`. The **Estado** (status) tab tells you if it is right.
 
 The left stick is the throttle: hold it forward to start the treadmill; then forward speeds it up, and back slows it down
-(held back for a second, straight to the minimum; at the minimum, back stops the character).
+(held back for a second, straight to the minimum). The central button stops the character.
 
 Closing the window leaves BodyLink running in the system tray. To quit, right-click its icon and choose **Salir** (quit): it
 stops the treadmill first.
