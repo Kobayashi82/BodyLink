@@ -6,3 +6,4 @@ bin/
 app/gen/
 __pycache__/
 .venv/
+mods/rdr2/terceros/

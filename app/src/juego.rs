@@ -1,9 +1,12 @@
-//! Lo que cuenta el juego por su registro (kcd.log), que escribe el mod de BodyLink (`mods/kcd2`), y lo que se le dice al
-//! mod: un archivo de Lua en su carpeta, que lee diez veces por segundo. Es la única entrada que tiene un mod.
+//! Lo que cuentan los mods de BodyLink, y lo que se les dice:
+//! - Kingdom Come: Deliverance II (`mods/kcd2`) escribe en su registro (kcd.log) y lee un archivo de Lua en su carpeta, diez
+//!   veces por segundo. Es la única entrada que tiene un mod.
+//! - Red Dead Redemption 2 (`mods/rdr2`) habla por UDP en 127.0.0.1:7113, con las mismas líneas.
 
 use std::{
     fs::File,
     io::{Read, Seek, SeekFrom},
+    net::{SocketAddr, UdpSocket},
     path::PathBuf,
     process::Command,
     os::windows::process::CommandExt,
@@ -46,6 +49,8 @@ impl Juego {
         let j = Self::default();
         let otro = j.clone();
         std::thread::spawn(move || otro.hilo());
+        let otro = j.clone();
+        std::thread::spawn(move || otro.red());
         j
     }
 
@@ -57,6 +62,42 @@ impl Juego {
     /// El tope de velocidad del personaje (km/h), o `None` para dejarle como es.
     pub fn pon_tope(&self, kmh: Option<f64>) {
         self.0.lock().unwrap().tope = kmh;
+    }
+
+    /// El de Red Dead Redemption 2: una línea cada cuarto de segundo, y se le contesta con el tope. Si cambia, al momento.
+    fn red(&self) {
+        let red = loop {
+            match UdpSocket::bind("127.0.0.1:7113") {
+                Ok(r) => break r,
+                Err(_) => std::thread::sleep(Duration::from_secs(5)),
+            }
+        };
+        let _ = red.set_read_timeout(Some(Duration::from_millis(40)));
+        let mut lector = Reader::default();
+        let mut buf = [0u8; 512];
+        let mut quien: Option<SocketAddr> = None;
+        let mut dicho: Option<Option<f64>> = None;
+        loop {
+            if let Ok((n, de)) = red.recv_from(&mut buf) {
+                if quien != Some(de) {
+                    // El juego se ha vuelto a abrir.
+                    lector = Reader::default();
+                }
+                quien = Some(de);
+                if let Some(g) = lector.line(&String::from_utf8_lossy(&buf[..n]), ahora()) {
+                    self.0.lock().unwrap().ultimo = Some(g);
+                }
+                dicho = None;
+            }
+            let Some(de) = quien.filter(|_| self.ultimo().is_some()) else { continue };
+            let tope = self.0.lock().unwrap().tope;
+            if dicho != Some(tope) {
+                let t = tope.map_or("libre".to_string(), |v| format!("tope {v:.2}"));
+                if red.send_to(t.as_bytes(), de).is_ok() {
+                    dicho = Some(tope);
+                }
+            }
+        }
     }
 
     fn hilo(&self) {

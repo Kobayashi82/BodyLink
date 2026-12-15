@@ -339,6 +339,14 @@ Marchas del caballo según la cadencia:
 
 - El mejor para pasear y cabalgar, con primera persona y paisajes brutales.
 - Combate con armas de fuego → la espada y los golpes no aplican.
+- **Hecho (2026-12-15), como en Kingdom Come:** un plugin de **Script Hook RDR2** (`mods/rdr2`, en Rust; se instala con
+  `python scripts/mod_rdr2.py --instalar`, la primera vez como administrador). Cada cuarto de segundo manda a BodyLink, por
+  UDP en `127.0.0.1:7113`, dónde está Arthur, hacia dónde mira, su aguante y si está en combate (apuntando, disparando o a
+  golpes), sin control (escenas, sentado) o a caballo; las líneas son como las de Kingdom Come. BodyLink le contesta con la
+  velocidad, y el plugin se la pone **exacta y sin saltos** (mínimo y máximo de su «move blend ratio»), no por marchas.
+  Si BodyLink calla 1,5 s, Arthur vuelve a ser normal. Lo que pasa queda en `%APPDATA%\com.kobayashi82.bodylink\rdr2.log`.
+- Script Hook RDR2 (dev-c.com) no se puede redistribuir: el zip va en `mods/rdr2/terceros`, fuera del repo. Cierra el juego
+  al entrar en Red Dead Online: para jugar en línea, `--quitar`.
 
 ### Death Stranding (Director's Cut)
 

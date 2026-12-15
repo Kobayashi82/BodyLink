@@ -69,6 +69,9 @@ pub struct Config {
     /// Los juegos con ajustes propios. Los de arriba son los generales, para los demás.
     pub games: BTreeMap<String, Tuning>,
     pub buttons: Buttons,
+    /// Las marchas del personaje del juego abierto: no se guarda, la pone `for_game`.
+    #[serde(skip)]
+    pub gears: [f64; 4],
 }
 
 /// Qué botón del mando real hace cada cosa, y qué botón del virtual es esprintar en el juego.
@@ -91,7 +94,7 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, rest: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), buttons: Buttons::default() }
+        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, rest: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), buttons: Buttons::default(), gears: KCD2 }
     }
 }
 
@@ -101,25 +104,33 @@ impl Default for Buttons {
     }
 }
 
-/// Las marchas del personaje en Kingdom Come: Deliverance II, en km/h (medido): a tope andando, trotando y esprintando, y
-/// lo más despacio que se le hace ir.
-const SLOW: f64 = 2.0;
-const WALK: f64 = 6.6;
-const TROT: f64 = 12.0;
-const SPRINT: f64 = 22.0;
+/// Las marchas del personaje, en km/h: lo más despacio que se le hace ir, y a tope andando, trotando y esprintando.
+/// Kingdom Come: Deliverance II, medido.
+const KCD2: [f64; 4] = [2.0, 6.6, 12.0, 22.0];
+/// Red Dead Redemption 2: a falta de medirlo con el mod (lo apunta en BodyLink.log al empezar).
+const RDR2: [f64; 4] = [2.0, 5.8, 14.4, 23.4];
+
+/// Las de cada juego; para los demás, las de Kingdom Come.
+pub fn gears(game: &str) -> [f64; 4] {
+    match game {
+        "rdr2" => RDR2,
+        _ => KCD2,
+    }
+}
 
 impl Config {
     /// A cuántos km/h va el personaje con la cinta a `speed`: escalado, para que su sprint no sea correr a tope en la cinta.
     /// Sin saltos: cada marcha empieza donde acaba la anterior.
     pub fn character(&self, speed: f64) -> f64 {
-        let points = [(0.8, SLOW), (self.trot_at, WALK), (self.sprint_at, TROT), (self.run, SPRINT)];
+        let [slow, walk, trot, sprint] = self.gears;
+        let points = [(0.8, slow), (self.trot_at, walk), (self.sprint_at, trot), (self.run, sprint)];
         for w in points.windows(2) {
             let ((b0, h0), (b1, h1)) = (w[0], w[1]);
             if speed < b1 {
                 return h0 + (h1 - h0) * ((speed - b0) / (b1 - b0)).max(0.0);
             }
         }
-        SPRINT
+        sprint
     }
 
     /// Cuánto se inclina el stick para que el personaje acompañe a la cinta a estos km/h. `trotting`: ya iba trotando, y en el
@@ -149,6 +160,7 @@ impl Config {
             let t = self.tuning(g);
             (c.trot_at, c.sprint_at, c.stick_walk) = (t.trot_at, t.sprint_at, t.stick_walk);
             (c.buttons.sprint, c.buttons.sprint_style) = (t.sprint, t.sprint_style);
+            c.gears = gears(g);
         }
         c
     }

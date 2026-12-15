@@ -1,0 +1,8 @@
+[package]
+name = "bodylink-rdr2"
+description = "BodyLink para Red Dead Redemption 2: un plugin de Script Hook RDR2"
+version = "0.1.0"
+edition.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
