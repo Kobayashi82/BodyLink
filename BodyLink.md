@@ -98,6 +98,11 @@ Pantallas:
   un modo **sin cinta**, con una cinta simulada que tarda lo mismo que la de verdad, para probar desde la silla; y
   **Medir la cinta** (pasa de 3 a 6 km/h y apunta cuánto tarda).
 
+- **Panel**, a pantalla completa en la otra pantalla, para verlo desde la cinta: qué está pasando entre la cinta y el juego
+  (en grande y con color), velocidad, inclinación, recorrido, tiempo, las dos gráficas de la sesión y lo que cuente el juego
+  (velocidad del personaje, aguante). Uno solo para todos los juegos, con el nombre de cada uno y de su personaje. La sesión
+  empieza al abrir un juego; cerrarlo y volver a abrirlo en menos de 10 minutos no la corta. No le quita el foco al juego.
+
 ### Andar y correr: el stick izquierdo es el acelerador de la cinta, y el juego la sigue
 
 El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las piernas, no a la del stick.

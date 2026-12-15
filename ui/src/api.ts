@@ -10,14 +10,16 @@ export type Game = { combat: boolean; dialog: boolean; mounted: boolean; speed: 
 export type Estado = {
   vivo: { real: Pad | null; fuente: string | null; virtualPad: Pad; virtualSlot: number | null; virtualError: string | null; belt: Belt | null; nota: string | null; ordenes: string[]; game: Game | null; abierto: string | null };
   enlace: { kfitness: boolean; cinta: boolean; guiada: boolean; belt: Belt | null; error: string | null };
-  motor: { mode: "walk" | "run"; paused: boolean; target: number; standing: boolean; free: boolean; hands: boolean; fleeing: boolean; tired: boolean; sprinting: boolean; real: number };
+  motor: { mode: "walk" | "run"; paused: boolean; target: number; standing: boolean; free: boolean; hands: boolean; fleeing: boolean; tired: boolean; locked: boolean; sprinting: boolean; real: number };
   sim: boolean;
 };
 export type Oculto = { instalado: boolean; activo: boolean; permitido: boolean; mando: boolean };
+export type Punto = { t: number; speed: number; incline: number };
+export type Sesion = { total: { seconds: number; meters: number; climbed: number; top: number }; points: Punto[] };
 export type Tuning = { trotAt: number; sprintAt: number; stickWalk: number; sprint: string; sprintStyle: "hold" | "toggle" };
-export type JuegoConocido = { id: string; name: string; own: boolean; tuning: Tuning };
+export type JuegoConocido = { id: string; name: string; who: string; own: boolean; tuning: Tuning };
 export type Config = {
-  run: number; maxSpeed: number; maxIncline: number; slope: boolean; rest: boolean; slopePart: number; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number; beep: boolean; startHidden: boolean; closeHides: boolean; hideInGame: boolean; games: Record<string, Tuning>;
+  run: number; maxSpeed: number; maxIncline: number; slope: boolean; rest: boolean; slopePart: number; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number; beep: boolean; startHidden: boolean; closeHides: boolean; hideInGame: boolean; panelScreen: string; panelInGame: boolean; games: Record<string, Tuning>;
   buttons: { run: string; pause: string; hands: string; dpadSpeed: boolean; sprint: string; sprintStyle: "hold" | "toggle" };
 };
 

@@ -8,6 +8,7 @@ mod enlace;
 mod hidhide;
 mod juego;
 mod mandos;
+mod panel;
 mod proceso;
 mod stadia;
 
@@ -17,7 +18,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bodylink_core::{Belt, Order, Phase, config::{Config, GAMES}, game::Game, motor::{Beep, Motor}, pad::Pad, sim::Sim};
+use bodylink_core::{Belt, Order, Phase, config::{Config, GAMES}, game::Game, motor::{Beep, Motor}, pad::Pad, session::Session, sim::Sim};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
@@ -49,6 +50,8 @@ pub struct App {
     sim: Mutex<Option<Sim>>,
     ordenes: UnboundedSender<Order>,
     juego: juego::Juego,
+    /// Lo andado en esta sesión, para el panel.
+    sesion: Mutex<Session>,
     /// El juego abierto, de los que se conocen: pone sus ajustes.
     abierto: proceso::Abierto,
 }
@@ -88,6 +91,7 @@ fn bucle(handle: AppHandle) {
     let stadia = stadia::Stadia::arranca();
     let mut cara = bandeja::Cara::Parado;
     let mut jugando = false;
+    let mut estrenada = false;
     let mut vibra_hasta = 0;
     // Las que faltan por empezar, y desde cuándo puede la siguiente.
     let (mut faltan, mut siguiente) = (0u8, 0i64);
@@ -121,6 +125,10 @@ fn bucle(handle: AppHandle) {
             if jugando && c.hide_in_game {
                 bandeja::esconde(&handle);
             }
+            if jugando && c.panel_in_game {
+                let h = handle.clone();
+                std::thread::spawn(move || panel::cambia(&h, true));
+            }
         }
         let ahora_cara = match belt.map(|b| b.phase) {
             _ if app.motor.lock().unwrap().hands => bandeja::Cara::ManosLibres,
@@ -130,6 +138,15 @@ fn bucle(handle: AppHandle) {
         if ahora_cara != cara {
             cara = ahora_cara;
             bandeja::pon(&handle, cara);
+        }
+        {
+            let va = app.motor.lock().unwrap().real;
+            let mut s = app.sesion.lock().unwrap();
+            if let Some(b) = belt.filter(|_| !estrenada) {
+                estrenada = true;
+                s.start_from(b.meters);
+            }
+            s.step(now, belt, va, abierto);
         }
         let error = match virt.as_mut() {
             Ok(v) => v.manda(&out.pad).err(),
@@ -208,6 +225,18 @@ fn estado(app: tauri::State<App>) -> Value {
     json!({ "vivo": *v, "enlace": e, "motor": m, "sim": sim })
 }
 
+/// Lo de la sesión, con las curvas ya reducidas para dibujarlas.
+#[tauri::command]
+fn sesion(app: tauri::State<App>) -> Value {
+    let s = app.sesion.lock().unwrap();
+    json!({ "total": *s, "points": s.curve(480) })
+}
+
+#[tauri::command]
+fn sesion_nueva(app: tauri::State<App>) {
+    app.sesion.lock().unwrap().reset();
+}
+
 #[tauri::command]
 fn config(app: tauri::State<App>) -> Config {
     app.config.lock().unwrap().clone()
@@ -225,7 +254,7 @@ fn guarda_config(app: tauri::State<App>, config: Config) -> Result<Config, Strin
 #[tauri::command]
 fn juegos(app: tauri::State<App>) -> Value {
     let c = app.config.lock().unwrap();
-    GAMES.iter().map(|(id, name, _)| json!({ "id": id, "name": name, "own": c.games.contains_key(*id), "tuning": c.tuning(id) })).collect()
+    GAMES.iter().map(|(id, name, _, who)| json!({ "id": id, "name": name, "who": who, "own": c.games.contains_key(*id), "tuning": c.tuning(id) })).collect()
 }
 
 #[tauri::command]
@@ -268,11 +297,15 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             bandeja::muestra(app);
         }))
-        .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(VENTANA).build())
+        .plugin(tauri_plugin_window_state::Builder::new().with_state_flags(VENTANA).with_denylist(&[panel::ID]).build())
         // Con Windows, siempre escondido.
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec![OCULTO])))
         // Cerrar la ventana la esconde, si no se ha pedido otra cosa: el juego se quedaría sin mando y la cinta, sin control.
         .on_window_event(|w, e| {
+            // El panel se cierra sin más.
+            if w.label() != "main" {
+                return;
+            }
             // Al dejar de usarla, además de al salir: si algo cerrara BodyLink de golpe, se perdería.
             if matches!(e, tauri::WindowEvent::Focused(false) | tauri::WindowEvent::CloseRequested { .. }) {
                 let _ = w.app_handle().save_window_state(VENTANA);
@@ -294,7 +327,7 @@ fn main() {
             let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
             app.manage(App {
                 motor: Mutex::new(Motor::new()), config: Mutex::new(config), ruta, enlace: Default::default(), vivo: Default::default(),
-                sim: Mutex::new(None), ordenes: tx, juego: juego::Juego::arranca(), abierto: proceso::Abierto::arranca(),
+                sim: Mutex::new(None), ordenes: tx, juego: juego::Juego::arranca(), abierto: proceso::Abierto::arranca(), sesion: Default::default(),
             });
             tauri::async_runtime::spawn(enlace::vigila(app.handle().clone(), rx));
             bandeja::crea(app)?;
@@ -305,7 +338,7 @@ fn main() {
             std::thread::spawn(move || bucle(h));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, juegos, con_windows, pon_con_windows, pausa, simula, boton_sim, hidhide::oculto])
+        .invoke_handler(tauri::generate_handler![estado, config, guarda_config, sesion, sesion_nueva, panel::panel, panel::pantallas, panel::mueve_panel, juegos, con_windows, pon_con_windows, pausa, simula, boton_sim, hidhide::oculto])
         .run(tauri::generate_context!())
         .expect("no se ha podido abrir BodyLink");
 }

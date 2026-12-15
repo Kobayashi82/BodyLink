@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "Ventana principal",
-  "windows": ["main"],
+  "description": "Ventana principal y panel",
+  "windows": ["main", "panel"],
   "permissions": ["core:default"]
 }

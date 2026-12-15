@@ -83,15 +83,20 @@ pub fn crea(app: &tauri::App) -> tauri::Result<()> {
     let parar = MenuItem::with_id(app, "parar", "Parar la cinta", true, None::<&str>)?;
     let manos = MenuItem::with_id(app, "manos", "Manos libres, o volver a la cinta", true, None::<&str>)?;
     let salir = MenuItem::with_id(app, "salir", "Salir (para la cinta)", true, None::<&str>)?;
+    let panel = MenuItem::with_id(app, "panel", "Panel a pantalla completa", true, None::<&str>)?;
     let raya = PredefinedMenuItem::separator(app)?;
     let base = app.default_window_icon().expect("falta el icono");
     TrayIconBuilder::with_id(ID)
         .icon(icono(base, Cara::Parado))
         .tooltip(Cara::Parado.texto())
-        .menu(&Menu::with_items(app, &[&abrir, &raya, &parar, &manos, &PredefinedMenuItem::separator(app)?, &salir])?)
+        .menu(&Menu::with_items(app, &[&abrir, &panel, &raya, &parar, &manos, &PredefinedMenuItem::separator(app)?, &salir])?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id.as_ref() {
             "abrir" => muestra(app),
+            "panel" => {
+                let app = app.clone();
+                std::thread::spawn(move || crate::panel::cambia(&app, !crate::panel::abierto(&app)));
+            }
             "parar" => app.state::<App>().motor.lock().unwrap().set_paused(true),
             "manos" => app.state::<App>().motor.lock().unwrap().ask_hands(),
             "salir" => {

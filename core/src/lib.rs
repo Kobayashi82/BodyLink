@@ -7,6 +7,7 @@ pub mod config;
 pub mod game;
 pub mod motor;
 pub mod pad;
+pub mod session;
 pub mod sim;
 
 /// En qué está la cinta, como lo cuenta K-Fitness (`docs/enlace.md` de su repo).

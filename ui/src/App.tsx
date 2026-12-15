@@ -15,6 +15,7 @@ export default function App() {
       <header>
         <strong>BodyLink</strong>
         <nav>{VISTAS.map(([v, t]) => <button key={v} aria-current={v === vista ? "page" : undefined} onClick={() => setVista(v)}>{t}</button>)}</nav>
+        <button className="go b" onClick={() => invoke("panel", { on: true })} title="A pantalla completa, para verlo desde la cinta">Panel</button>
         {e && <Pausa e={e} />}
       </header>
       <main>
@@ -69,7 +70,10 @@ function Resumen({ e, ir }: { e: Estado; ir: (v: Vista) => void }) {
 /** Lo que cuenta el mod del juego. */
 function Juego({ e }: { e: Estado }) {
   const g = e.vivo.game;
-  return <Luz ok={g ? true : null} titulo="El juego">{!g ? "No cuenta nada: está cerrado, en un menú, o sin el mod." : `${g.dialog ? "En un diálogo" : g.combat ? "En combate" : g.mounted ? "A caballo" : "Andando por ahí"}, a ${num(g.speed)} km/h, con una cuesta del ${num(g.slope, 0)} %${g.stamina !== null ? ` y el ${num(g.stamina * 100, 0)} % de aguante` : ""}.${e.motor.fleeing ? " Sigues corriendo: toca el botón de parar para pelear." : ""}`}</Luz>;
+  const [l, setL] = useState<JuegoConocido[]>([]);
+  useEffect(() => void invoke<JuegoConocido[]>("juegos").then(setL), []);
+  const nombre = l.find((x) => x.id === e.vivo.abierto)?.name;
+  return <Luz ok={g ? true : null} titulo={nombre ?? "Ningún juego abierto"}>{!g ? (nombre ? "Abierto, pero no cuenta nada: está en un menú, o sin el mod." : "Se reconocen los de la pestaña Juegos; con los demás, se usan los ajustes generales.") : `${g.dialog ? "En un diálogo" : g.combat ? "En combate" : g.mounted ? "A caballo" : "Andando por ahí"}, a ${num(g.speed)} km/h, con una cuesta del ${num(g.slope, 0)} %${g.stamina !== null ? ` y el ${num(g.stamina * 100, 0)} % de aguante` : ""}.${e.motor.fleeing ? " Sigues corriendo: toca el botón de parar para pelear." : ""}`}</Luz>;
 }
 
 /** Los dos mandos en directo y la cinta, de verdad o simulada. */
@@ -126,6 +130,17 @@ function Interruptor({ nombre, texto, on, cambia }: { nombre: string; texto: str
     <div className="ajuste">
       <div><h3>{nombre}</h3><p className="soft">{texto}</p></div>
       <button className={`go b ${on ? "si" : ""}`} role="switch" aria-checked={on} aria-label={nombre} onClick={cambia}>{on ? "Sí" : "No"}</button>
+    </div>
+  );
+}
+
+function PantallaPanel({ valor, cambia }: { valor: string; cambia: (x: string) => void }) {
+  const [l, setL] = useState<{ id: string; nombre: string }[]>([]);
+  useEffect(() => void invoke<{ id: string; nombre: string }[]>("pantallas").then(setL), []);
+  return (
+    <div className="ajuste">
+      <div><h3>Pantalla del panel</h3><p className="soft">Dónde se abre el panel a pantalla completa. Sin elegir, en la que no sea la principal.</p></div>
+      <Elegir etiqueta="Pantalla del panel" valor={l.some((x) => x.id === valor) ? valor : ""} opciones={[{ valor: "", texto: "La secundaria" }, ...l.map((x) => ({ valor: x.id, texto: x.nombre }))]} cambia={cambia} />
     </div>
   );
 }
@@ -226,7 +241,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
       </span>
     </div>
   );
-  const sino = (k: "startHidden" | "closeHides" | "hideInGame" | "beep", nombre: string, texto: string) => (
+  const sino = (k: "startHidden" | "closeHides" | "hideInGame" | "panelInGame" | "beep", nombre: string, texto: string) => (
     <Interruptor key={k} nombre={nombre} texto={texto} on={c[k]} cambia={() => guarda({ ...c, [k]: !c[k] })} />
   );
   const btn = (k: "run" | "pause" | "hands", nombre: string, texto: string) => (
@@ -243,6 +258,8 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
           {sino("startHidden", "Empezar escondido", "Al abrirlo, solo el icono junto al reloj, sin ventana.")}
           {sino("closeHides", "Al cerrar la ventana, seguir junto al reloj", "Si no, se cierra del todo y el juego se queda sin mando. Al salir, siempre se para antes la cinta.")}
           {sino("hideInGame", "Esconderse al empezar a jugar", "Cuando se abre uno de los juegos de la pestaña Juegos.")}
+          <PantallaPanel valor={c.panelScreen} cambia={(x) => guarda({ ...c, panelScreen: x }).then(() => invoke("mueve_panel"))} />
+          {sino("panelInGame", "Abrir el panel al empezar a jugar", "En su pantalla, sin quitarle el sitio al juego. Se cierra con Esc o con su botón.")}
           <ConWindows />
           {sino("beep", "Pitar", "Agudo al entrar en manos libres, grave al volver a la cinta, y tres notas bajando cuando el personaje se queda sin aguante.")}
         </div>
