@@ -42,8 +42,13 @@ const LONG: i64 = 700;
 const LEAD: f64 = 1.5;
 /// El combate tiene que llevar acabado este rato para volver al modo cinta.
 const CALM: i64 = 1500;
-/// Entre dos cambios de inclinación, al menos esto: el motor que la mueve es lento.
-const TILT: i64 = 4000;
+/// La inclinación se mueve poco, para no desgastar su motor, que levanta la cinta con alguien encima: como mucho un cambio
+/// cada `TILT`, solo si la diferencia es de `TILT_MIN` puntos o más, y si la cuesta se mantiene `TILT_HOLD`.
+const TILT: i64 = 20_000;
+const TILT_MIN: f64 = 2.0;
+const TILT_HOLD: i64 = 4000;
+/// Por debajo de estos km/h, el personaje está quieto, y la inclinación no se toca.
+const STILL: f64 = 0.5;
 /// Para dejar de esprintar hay que bajar esto del umbral: en el borde, no parpadea.
 const HYST: f64 = 0.3;
 /// En la cuenta atrás, una vibración cada tanto.
@@ -131,6 +136,9 @@ pub struct Motor {
     confirmed: bool,
     #[serde(skip)]
     tilt_confirmed: bool,
+    /// Desde cuándo hace falta cambiarla.
+    #[serde(skip)]
+    tilt_since: Option<i64>,
     /// La inclinación pedida por la cuesta del juego, y cuándo.
     #[serde(skip)]
     tilt: Option<(f64, i64)>,
@@ -158,7 +166,7 @@ impl Motor {
         Self {
             mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, fleeing: false, sprinting: false, real: 0.0,
             prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, forward_since: None, button_since: None, busy_at: i64::MIN / 2, wait_release: false,
-            cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
+            cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
     }
 
@@ -463,16 +471,24 @@ impl Motor {
         out
     }
 
-    /// La inclinación que toca, si hay que cambiarla: la cuesta del juego, hasta el máximo. También en combate, en un diálogo o a
-    /// caballo: el terreno es el mismo.
-    fn tilt_to(&self, now: i64, c: &Config, belt: &Belt, game: Option<Game>) -> Option<f64> {
-        let g = game.filter(|_| c.slope)?;
-        let (is, at) = self.tilt.unwrap_or((belt.incline, i64::MIN / 2));
-        let to = (g.slope * c.slope_part).clamp(0.0, c.max_incline);
-        // Con los botones de la cinta no se cambia: manda el juego, y se vuelve a pedir.
-        let moved = self.tilt_confirmed && (belt.incline - is).abs() >= 0.5;
-        // Casi un punto de diferencia: en el borde entre dos, no va y viene.
-        ((moved || (to - is).abs() >= 0.8) && now - at >= TILT).then(|| to.round())
+    /// La inclinación que toca, si hay que cambiarla: la cuesta del juego, hasta el máximo. También en combate, en un diálogo
+    /// o a caballo: el terreno es el mismo.
+    fn tilt_to(&mut self, now: i64, c: &Config, belt: &Belt, game: Option<Game>) -> Option<f64> {
+        let wanted = game.filter(|g| c.slope && g.speed >= STILL).and_then(|g| {
+            let (is, _) = self.tilt.unwrap_or((belt.incline, 0));
+            let to = (g.slope * c.slope_part).clamp(0.0, c.max_incline).round();
+            // Un punto es casi llano, y desde ahí no se podría volver a cero.
+            let to = if to < TILT_MIN { 0.0 } else { to };
+            // Con los botones de la cinta no se cambia: manda el juego, y se vuelve a pedir.
+            let moved = self.tilt_confirmed && (belt.incline - is).abs() >= 0.5;
+            (moved || (to - is).abs() >= TILT_MIN).then_some(to)
+        });
+        if wanted.is_none() {
+            self.tilt_since = None;
+        }
+        let to = wanted?;
+        let since = *self.tilt_since.get_or_insert(now);
+        (now - since >= TILT_HOLD && self.tilt.is_none_or(|t| now - t.1 >= TILT)).then_some(to)
     }
 
     /// Manda la velocidad pedida si ha cambiado. Nunca dos órdenes sin que la cinta haya contestado a la primera: con órdenes
@@ -857,30 +873,58 @@ mod tests {
     #[test]
     fn the_belt_tilts_with_the_hills() {
         let mut r = Rig::at(4.0);
-        let before = r.hold(10, 0, 0.0).1.speed;
         r.c.slope_part = 0.5;
-        let hill = |slope: f64| Some(Game { slope: slope * 2.0, ..Game::default() });
+        let before = r.hold(10, 0, 0.0).1.speed;
+        let hill = |slope: f64| Some(Game { slope: slope * 2.0, speed: 6.0, ..Game::default() });
         r.game = hill(4.2);
-        let (_, b) = r.hold(15_000, 0, 0.0);
+        let (_, b) = r.hold(20_000, 0, 0.0);
         assert_eq!((b.incline, b.speed), (4.0, before), "y sin tocar la velocidad");
-        let n = r.orders.len();
-        r.game = hill(4.6);
-        r.hold(10_000, 0, 0.0);
-        assert_eq!(r.orders.len(), n, "por medio punto no se mueve");
         // Con los botones de la cinta: vuelve la del juego.
         r.s.order(Order::Set { speed: before, incline: 9.0 }, r.t);
-        let (_, b) = r.hold(30_000, 0, 0.0);
-        assert_eq!((b.incline, b.speed), (5.0, before));
+        let (_, b) = r.hold(50_000, 0, 0.0);
+        assert_eq!((b.incline, b.speed), (4.0, before));
         r.game = hill(30.0);
-        let (_, b) = r.hold(20_000, 0, 0.0);
+        let (_, b) = r.hold(40_000, 0, 0.0);
         assert_eq!(b.incline, r.c.max_incline);
         r.game = hill(4.0).map(|g| Game { combat: true, ..g });
-        let (_, b) = r.hold(30_000, 0, 0.0);
+        let (_, b) = r.hold(40_000, 0, 0.0);
         assert_eq!((b.incline, b.speed), (4.0, MIN), "en combate, al mínimo pero con la cuesta");
-        r.game = hill(-12.0);
-        let (_, b) = r.hold(30_000, 0, 0.0);
-        assert_eq!(b.incline, 0.0, "cuesta abajo, llano");
+        r.game = hill(0.8);
+        let (_, b) = r.hold(40_000, 0, 0.0);
+        assert_eq!(b.incline, 0.0, "casi llano, llano");
         assert!(!r.stopped());
+    }
+
+    #[test]
+    fn the_incline_motor_rests() {
+        let mut r = Rig::at(4.0);
+        r.c.slope_part = 1.0;
+        let tilts = |r: &Rig| {
+            let mut last = 0.0;
+            r.orders.iter().filter(|o| matches!(o, Order::Set { incline, .. } if std::mem::replace(&mut last, *incline) != *incline)).count()
+        };
+        let hill = |slope: f64, speed: f64| Some(Game { slope, speed, ..Game::default() });
+        // Un montículo de dos segundos.
+        r.game = hill(6.0, 6.0);
+        r.hold(2000, 0, 0.0);
+        r.game = hill(0.0, 6.0);
+        r.hold(10_000, 0, 0.0);
+        assert_eq!(tilts(&r), 0);
+        // Dos minutos de cuestas que cambian cada siete segundos.
+        for i in 0..17 {
+            r.game = hill(if i % 2 == 0 { 6.0 } else { 0.0 }, 6.0);
+            r.hold(7000, 0, 0.0);
+        }
+        assert!((1..=6).contains(&tilts(&r)), "{}", tilts(&r));
+        // Un punto de diferencia, o quieto: nada.
+        r.game = hill(4.0, 6.0);
+        r.hold(40_000, 0, 0.0);
+        let n = r.orders.len();
+        r.game = hill(5.0, 6.0);
+        r.hold(40_000, 0, 0.0);
+        r.game = hill(0.0, 0.0);
+        r.hold(40_000, 0, 0.0);
+        assert_eq!(r.orders.len(), n);
     }
 
     #[test]

@@ -270,7 +270,8 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
   - **La cuesta**: de cuánto sube la altura frente a lo que avanza en horizontal, suavizado sobre unos metros. Cuesta
     arriba, la cinta se inclina (hasta el máximo de BodyLink); cuesta abajo, a cero, porque la cinta no baja. Hecho: mira
     los últimos 10 metros (con ellos calcula el plano del terreno) y hacia dónde va Henry, o hacia dónde mira si está quieto:
-    al darse la vuelta, la subida pasa a bajada. Cambia como mucho cada 4 segundos y de punto en punto. Se inclina un tercio de lo del juego
+    al darse la vuelta, la subida pasa a bajada. Para no desgastar el motor que la levanta, como mucho un cambio cada 20 segundos, de 2
+    puntos o más, si la cuesta se mantiene 4 segundos, y nunca quieto. Se inclina un tercio de lo del juego
     (ajustable), porque sus cuestas son del 8 al 24 % a menudo. Lo que se cambie en la cinta se deshace: manda el juego.
     También en combate, en diálogos y a caballo.
   - **Los modos solos**: en combate o diálogo, pausa (cinta parada); a caballo, manda la bici.
