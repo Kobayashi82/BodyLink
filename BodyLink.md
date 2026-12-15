@@ -114,18 +114,22 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 - **Combate, diálogo y a caballo** (lo cuenta el mod): el mando pasa tal cual y la cinta va al mínimo. Segundo y medio
   después de acabar, vuelve el modo cinta. Si el combate empieza **corriendo**, se sigue corriendo, para poder huir, hasta
   que acabe o se toque el botón.
-- **La velocidad del personaje**: Henry solo tiene tres marchas (medido el 15-12-2026): anda a 6,6 km/h con el stick entre
-  0,35 y 0,68, trota a 12 desde 0,8 y esprinta a 22. Anda hasta 5,5 km/h de la cinta, trota desde ahí y esprinta desde 7.
-  Para que vaya de verdad a la velocidad de la cinta habría que escalarla desde el mod (`pl_movement.speedScale`, por
-  probar).
+- **La velocidad del personaje**: va con la de la cinta, escalada (decidido el 15-12-2026), para que el sprint de Henry no
+  sea correr a tope: la cinta a 0,8 km/h es Henry a 2; a 2,5, a 6,6 (andando); a 4,5, a 12 (trotando); y a 6, a 22 (su
+  sprint máximo). Entre medias, en proporción y sin saltos. Se ajusta en Cinta.
+  - El juego solo tiene tres marchas (stick de 0,35 a 0,68, desde 0,8, y sprint). BodyLink pone la que toca y el mod la
+    frena con `p_max_player_velocity` (m/s), que es exacto de 1,4 a 22 km/h (medido). `pl_movement.speedScale` no hace nada.
+  - BodyLink se lo dice al mod con un archivo, `Mods/bodylink/orden.lua`, que el mod lee con `loadfile` diez veces por
+    segundo. El Lua del juego solo guarda unas 7 cifras por número.
+  - El tope se quita quieto, en combate, en diálogos, en el aire y si BodyLink se cierra.
 - **Correr**: el juego esprinta solo cuando la cinta, de verdad, pasa de la velocidad de esprintar; el mando vibra. Al
   pedir menos, el sprint se suelta al momento. Pulsar el stick (L3) salta a la velocidad de correr, y otra vez vuelve.
 - **Órdenes a la cinta**: tras cada una calla 1,5 segundos, y con órdenes seguidas no manda ni un dato (medido). Se espera
   a que conteste antes de mandar otra, y los cambios con el stick van a saltos de 0,5 km/h.
 - **Los botones de la propia cinta** también valen: la velocidad que pongan pasa a ser la pedida.
 - **La regla**: el personaje va con la cinta, al acelerar y al frenar. La cinta marca la velocidad pedida al instante, así
-  que la de verdad se calcula: acelera 0,8 km/h por segundo (medido por el usuario: del mínimo a 5 en 5 segundos) y frena 0,5 (al pararla con su
-  botón); se ajusta en Cinta.
+  que la de verdad se calcula: acelera y frena 0,8 km/h por segundo (medido por el usuario: del mínimo a 5 y al revés, unos 5 segundos); se ajusta en
+  Cinta.
 - **Seguridad**: si se pierde K-Fitness o la cinta deja de mandar datos 4 segundos, stick a cero y se pide parar.
 
 ### Conexión con K-Fitness

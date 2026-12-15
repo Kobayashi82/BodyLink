@@ -74,6 +74,8 @@ pub struct Output {
     pub orders: Vec<Order>,
     /// Cuántas vibraciones cortas da el mando real: una, avisa (va a arrancar, ya se mueve, ya corre); dos, no se puede.
     pub rumble: u8,
+    /// El tope de velocidad del personaje, en km/h, para el mod. `None`: sin tope, el juego manda.
+    pub character: Option<f64>,
     /// Algo que contar en la pantalla.
     pub note: Option<&'static str>,
 }
@@ -190,7 +192,7 @@ impl Motor {
         if forward > 0.0 {
             // Si estaba bajando, empieza desde donde va la cinta, no desde lo pedido.
             let from = self.target.max(speed);
-            self.target = from.max((from + d).min(speed + LEAD)).min(c.max_speed);
+            self.target = from.max((from + d).min(speed + LEAD)).min(c.run.max(self.target));
         } else {
             let from = self.target.min(speed);
             self.target = from.min((from - d).max(speed - LEAD)).max(MIN);
@@ -379,7 +381,7 @@ impl Motor {
         if c.buttons.dpad_speed {
             let d = if pressed & b::UP != 0 { c.step } else if pressed & b::DOWN != 0 { -c.step } else { 0.0 };
             if d != 0.0 {
-                self.target = (self.target + d).clamp(MIN, c.max_speed);
+                self.target = (self.target + d).clamp(MIN, c.run.max(self.target));
                 self.standing = self.target <= MIN;
             }
         }
@@ -388,7 +390,7 @@ impl Motor {
                 self.push = None;
             } else if forward.abs() >= TAP && self.push.is_none_or(|(_, up)| up != (forward > 0.0)) {
                 self.push = Some((now, forward > 0.0));
-                self.target = (self.target + c.step.copysign(forward)).clamp(MIN, c.max_speed);
+                self.target = (self.target + c.step.copysign(forward)).clamp(MIN, c.run.max(self.target));
                 now_please = true;
             } else if self.push.is_none_or(|(t, _)| now - t >= RAMP) {
                 self.throttle(forward, dt, belt.speed, c);
@@ -427,6 +429,7 @@ impl Motor {
         let stick = c.stick(self.real, self.trotting);
         self.trotting = stick > c.stick_walk;
         out.pad.ly = axis(stick);
+        out.character = Some(c.character(self.real));
         // Esprinta al pasar del umbral de verdad, y lo deja al bajar de él.
         let from = if self.sprinting { c.sprint_at - HYST } else { c.sprint_at };
         self.mode = if self.target >= from { Mode::Run } else { Mode::Walk };
@@ -452,7 +455,7 @@ impl Motor {
     fn speed_order(&mut self, out: &mut Output, now: i64, c: &Config, belt: &Belt, game: Option<Game>, pushing: bool, urgent: bool) {
         let tilt = self.tilt_to(now, c, belt, game);
         let to = tenth(self.target.min(c.max_speed));
-        let end = to <= MIN || to >= tenth(c.max_speed);
+        let end = to <= MIN || to >= tenth(c.run);
         if (to == self.sent.0 && tilt.is_none()) || (pushing && !end && !urgent && (to - self.sent.0).abs() < JUMP) {
             return;
         }
@@ -665,7 +668,7 @@ mod tests {
         let mut r = Rig::started();
         let (_, b) = r.hold(40_000, 0, 1.0);
         assert!(!r.stopped());
-        assert_eq!(b.speed, r.c.max_speed, "y no pasa del máximo");
+        assert_eq!(b.speed, r.c.run, "y el stick no pasa de ir a tope");
         assert!(r.orders.len() < 25, "{}", r.orders.len());
     }
 
@@ -698,7 +701,7 @@ mod tests {
     fn a_tap_stands_him_and_holding_stops_the_belt() {
         let mut r = Rig::at(5.0);
         let (o, _) = r.hold(100, b::GUIDE | b::A, 0.0);
-        assert_eq!((o.pad.ly, o.pad.buttons), (axis(0.55), b::A), "frena con la cinta, y el botón no llega al juego");
+        assert_eq!((o.pad.ly, o.pad.buttons & b::A), (axis(1.0), b::A), "frena con la cinta, y el botón no llega al juego");
         assert_eq!(r.orders, [Order::Set { speed: MIN, incline: 0.0 }]);
         r.hold(3000, 0, 0.0);
         assert!(r.m.standing && r.m.real > 2.0, "aún frenando");
@@ -735,11 +738,11 @@ mod tests {
 
     #[test]
     fn running_into_combat_keeps_running_until_the_button() {
-        let mut r = Rig::at(7.5);
+        let mut r = Rig::at(5.9);
         assert!(r.m.sprinting);
         r.game = COMBAT;
         let (_, b) = r.hold(10_000, 0, 0.0);
-        assert!(r.m.fleeing && r.m.sprinting && (b.speed - 7.5).abs() < 0.11, "igual quiere huir");
+        assert!(r.m.fleeing && r.m.sprinting && (b.speed - 5.9).abs() < 0.11, "igual quiere huir");
         r.hold(100, b::GUIDE, 0.0);
         let (o, b) = r.hold(20_000, 0, -0.5);
         assert!(r.m.free && !r.m.sprinting && b.speed == MIN && o.pad.ly == axis(-0.5), "se planta a pelear");
@@ -747,7 +750,7 @@ mod tests {
 
     #[test]
     fn dialog_stops_him_even_running() {
-        let mut r = Rig::at(7.5);
+        let mut r = Rig::at(5.9);
         r.game = DIALOG;
         let (_, b) = r.hold(20_000, 0, 0.0);
         assert!(r.m.free && b.speed == MIN && !r.stopped());
@@ -767,8 +770,27 @@ mod tests {
     #[test]
     fn he_walks_then_trots_without_flickering() {
         let c = Config::default();
-        assert_eq!((c.stick(0.8, false), c.stick(5.4, false), c.stick(5.5, false)), (0.55, 0.55, 1.0));
-        assert_eq!((c.stick(5.3, true), c.stick(5.1, true)), (1.0, 0.55));
+        assert_eq!((c.stick(0.8, false), c.stick(2.4, false), c.stick(2.5, false)), (0.55, 0.55, 1.0));
+        assert_eq!((c.stick(2.3, true), c.stick(2.1, true)), (1.0, 0.55));
+    }
+
+    #[test]
+    fn his_speed_is_scaled_from_the_belts() {
+        let c = Config::default();
+        assert_eq!((c.character(0.8), c.character(2.5), c.character(4.5), c.character(6.0), c.character(8.0)), (2.0, 6.6, 12.0, 22.0, 22.0));
+        let mut last = 2.0;
+        for i in 8..80 {
+            let v = c.character(i as f64 / 10.0);
+            assert!(v >= last && v - last < 0.8, "sin saltos");
+            last = v;
+        }
+        let mut r = Rig::started();
+        assert_eq!(r.hold(10, 0, 0.0).0.character, None, "quieto, sin tope: los pasos al lado son del juego");
+        r.hold(120, 0, 1.0);
+        let (o, b) = r.hold(6000, 0, 0.0);
+        assert_eq!(o.character, Some(c.character(b.speed)));
+        r.game = COMBAT;
+        assert_eq!(r.hold(50, 0, 1.0).0.character, None, "en combate, sin tope");
     }
 
     #[test]
@@ -834,12 +856,12 @@ mod tests {
 
     #[test]
     fn l3_jumps_to_run_and_back() {
-        let mut r = Rig::at(4.0);
+        let mut r = Rig::at(3.0);
         let cruise = r.m.target;
         let (o, _) = r.hold(10, b::L3, 0.0);
-        assert_eq!((r.orders.as_slice(), o.pad.buttons), ([Order::Set { speed: 7.5, incline: 0.0 }].as_slice(), 0), "el L3 real no llega al juego");
+        assert_eq!((r.orders.as_slice(), o.pad.buttons), ([Order::Set { speed: 6.0, incline: 0.0 }].as_slice(), 0), "el L3 real no llega al juego");
         let (o, b) = r.hold(12_000, 0, 0.0);
-        assert!(b.speed == 7.5 && r.m.sprinting && o.pad.buttons & b::L3 != 0);
+        assert!(b.speed == 6.0 && r.m.sprinting && o.pad.buttons & b::L3 != 0);
         let (o, _) = r.hold(10, b::L3, 0.0);
         assert_eq!(r.m.target, cruise);
         assert!(o.pad.buttons & b::L3 != 0, "la cinta aún va rápida");
@@ -849,7 +871,7 @@ mod tests {
 
     #[test]
     fn toggle_sprint_is_one_press_each_way() {
-        let mut r = Rig::at(4.0);
+        let mut r = Rig::at(3.0);
         r.c.buttons.sprint_style = "toggle".into();
         r.hold(10, b::L3, 0.0);
         let (mut presses, mut was) = (0, false);

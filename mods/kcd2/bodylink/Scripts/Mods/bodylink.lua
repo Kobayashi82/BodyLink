@@ -4,7 +4,8 @@
 -- BodyLink lee para poner la cuesta de la cinta según el terreno y pasar a pausa en combate, diálogos o a caballo.
 -- El juego ejecuta scripts/mods/<id del mod>.lua al final, con todo montado. Lo de Scripts/Startup corre antes, y ahí ni
 -- los temporizadores ni los avisos de UIAction llegan nunca (probado).
--- No cambia nada del juego. Formato de cada línea:
+-- Y lee de BodyLink el tope de velocidad del personaje (orden.lua, en la carpeta del mod), para que vaya con la cinta. Solo
+-- cambia eso (p_max_player_velocity), y lo devuelve a lo normal si BodyLink calla. Formato de cada línea:
 --   [BodyLink] pos <x> <y> <z> c=<combate> d=<diálogo> m=<a caballo> t=<segundos>      (1 sí, 0 no, -1 no se sabe)
 -- Al empezar escribe también qué funciones del juego encuentra ([BodyLink] prueba ...), para saber qué se puede usar.
 
@@ -81,6 +82,28 @@ function BodyLink.Vuelta()
   end
 end
 
+-- El tope de velocidad que pide BodyLink, en m/s. `n` cambia cada medio segundo: si se para, BodyLink se ha cerrado.
+BodyLink.normal = 150
+function BodyLink.Escucha()
+  BodyLink.oido = Script.SetTimerForFunction(100, "BodyLink.Escucha")
+  local ok, f = pcall(loadfile, "Mods/bodylink/orden.lua")
+  if ok and f then pcall(f) end
+  if BodyLink.n ~= BodyLink.n_vista then
+    BodyLink.n_vista, BodyLink.mudo = BodyLink.n, 0
+  else
+    BodyLink.mudo = (BodyLink.mudo or 0) + 1
+  end
+  local tope = BodyLink.tope or BodyLink.normal
+  -- En el aire, sin tope: si no, caería flotando.
+  local aire = false
+  pcall(function() aire = player.actor:IsFlying() end)
+  if BodyLink.mudo > 20 or (aire and aire ~= 0) then tope = BodyLink.normal end
+  if tope ~= BodyLink.puesto then
+    System.SetCVar("p_max_player_velocity", tope)
+    BodyLink.puesto = tope
+  end
+end
+
 -- Para volver a empezar a mano desde la consola, si algún día se para.
 System.AddCCommand("bodylink_start", "BodyLink.Empieza()", "BodyLink: vuelve a escribir la posicion en kcd.log")
 
@@ -89,6 +112,12 @@ function BodyLink.Empieza(motivo)
   BodyLink.probado, BodyLink.ultima, BodyLink.estado, BodyLink.fallo = false, nil, nil, nil
   log("empieza (" .. tostring(motivo or "a mano") .. ")")
   BodyLink.Vuelta()
+  if BodyLink.oido then pcall(Script.KillTimer, BodyLink.oido) end
+  -- Lo que quedara de otra vez no vale hasta que BodyLink lo cambie.
+  BodyLink.mudo, BodyLink.puesto = 99, nil
+  pcall(function() loadfile("Mods/bodylink/orden.lua")() end)
+  BodyLink.n_vista = BodyLink.n
+  BodyLink.Escucha()
 end
 
 -- Al cargar una partida se pierden los temporizadores: se empieza cuando el juego avisa de que ya se puede jugar.

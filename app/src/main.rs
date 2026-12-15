@@ -101,6 +101,7 @@ fn bucle(handle: AppHandle) {
         };
         let game = app.juego.ultimo();
         let out = app.motor.lock().unwrap().step(now, real.map(|r| r.1), belt, game, &c);
+        app.juego.pon_tope(out.character);
         let error = match virt.as_mut() {
             Ok(v) => v.manda(&out.pad).err(),
             Err(e) => Some(e.clone()),

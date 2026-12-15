@@ -166,9 +166,9 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
         </div>
       ) : (
         <div className="ajustes">
-          {num1("run", "Correr", 0.1, "km/h", "A la que salta al pulsar el stick.")}
-          {num1("sprintAt", "Esprintar desde", 0.1, "km/h", "El juego esprinta cuando la cinta, de verdad, pasa de aquí.")}
-          {num1("maxSpeed", "Velocidad máxima", 0.1, "km/h", "Nunca más rápido, se pida lo que se pida. Si va más rápida, se baja.")}
+          {num1("run", "A tope", 0.1, "km/h", "A esta velocidad tuya el personaje esprinta a tope. Hasta aquí sube el stick, y a esta salta al pulsarlo.")}
+          {num1("sprintAt", "Esprintar desde", 0.1, "km/h", "Desde aquí, el personaje esprinta (y gasta aguante).")}
+          {num1("maxSpeed", "Velocidad máxima", 0.1, "km/h", "Nunca más rápido, tampoco con los botones de la cinta. Si va más rápida, se baja.")}
           <div className="ajuste">
             <div><h3>Inclinarse con las cuestas del juego</h3><p className="soft">Cuesta arriba, la cinta se inclina con el terreno, hasta el máximo. Cuesta abajo, llana. Mientras el juego cuenta, manda siempre él: lo que cambies en la cinta se deshace. Hace falta el mod.</p></div>
             <button className={`go b ${c.slope ? "si" : ""}`} role="switch" aria-checked={c.slope} onClick={() => guarda({ ...c, slope: !c.slope })}>{c.slope ? "Sí" : "No"}</button>

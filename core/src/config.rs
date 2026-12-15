@@ -5,9 +5,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Config {
-    /// km/h al correr.
+    /// km/h a los que el personaje va a tope: hasta aquí sube el stick, y a esta salta L3.
     pub run: f64,
-    /// Nunca más rápido que esto, se pida lo que se pida.
+    /// Nunca más rápido que esto, tampoco con los botones de la cinta.
     pub max_speed: f64,
     /// %. Si la cinta pasa de aquí, se baja.
     pub max_incline: f64,
@@ -51,7 +51,7 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 7.5, max_speed: 8.0, max_incline: 6.0, slope: true, slope_part: 0.33, sprint_at: 7.0, trot_at: 5.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.5, buttons: Buttons::default() }
+        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, buttons: Buttons::default() }
     }
 }
 
@@ -61,7 +61,27 @@ impl Default for Buttons {
     }
 }
 
+/// Las marchas del personaje en Kingdom Come: Deliverance II, en km/h (medido): a tope andando, trotando y esprintando, y
+/// lo más despacio que se le hace ir.
+const SLOW: f64 = 2.0;
+const WALK: f64 = 6.6;
+const TROT: f64 = 12.0;
+const SPRINT: f64 = 22.0;
+
 impl Config {
+    /// A cuántos km/h va el personaje con la cinta a `speed`: escalado, para que su sprint no sea correr a tope en la cinta.
+    /// Sin saltos: cada marcha empieza donde acaba la anterior.
+    pub fn character(&self, speed: f64) -> f64 {
+        let points = [(0.8, SLOW), (self.trot_at, WALK), (self.sprint_at, TROT), (self.run, SPRINT)];
+        for w in points.windows(2) {
+            let ((b0, h0), (b1, h1)) = (w[0], w[1]);
+            if speed < b1 {
+                return h0 + (h1 - h0) * ((speed - b0) / (b1 - b0)).max(0.0);
+            }
+        }
+        SPRINT
+    }
+
     /// Cuánto se inclina el stick para que el personaje acompañe a la cinta a estos km/h. `trotting`: ya iba trotando, y en el
     /// borde no cambia de marcha a cada momento.
     pub fn stick(&self, speed: f64, trotting: bool) -> f64 {
@@ -72,11 +92,13 @@ impl Config {
     pub fn fixed(mut self) -> Self {
         let d = Self::default();
         let ok = |v: f64, lo: f64, hi: f64, def: f64| if v.is_finite() { v.clamp(lo, hi) } else { def };
-        self.max_speed = ok(self.max_speed, 0.8, 12.0, d.max_speed);
+        self.max_speed = ok(self.max_speed, 1.5, 12.0, d.max_speed);
         self.run = ok(self.run, 0.8, self.max_speed, d.run);
-        self.sprint_at = ok(self.sprint_at, 0.8, 12.0, d.sprint_at);
+        // En orden: andar, trotar, esprintar y a tope.
+        self.run = self.run.max(1.4);
+        self.sprint_at = ok(self.sprint_at, 1.2, self.run - 0.1, d.sprint_at.min(self.run - 0.1));
         self.max_incline = ok(self.max_incline, 0.0, 15.0, d.max_incline);
-        self.trot_at = ok(self.trot_at, 0.8, 12.0, d.trot_at);
+        self.trot_at = ok(self.trot_at, 1.0, self.sprint_at - 0.1, d.trot_at.min(self.sprint_at - 0.1));
         self.stick_walk = ok(self.stick_walk, 0.1, 1.0, d.stick_walk);
         self.step = ok(self.step, 0.1, 2.0, d.step);
         self.throttle = ok(self.throttle, 0.2, 3.0, d.throttle);

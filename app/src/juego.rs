@@ -1,4 +1,5 @@
-//! Lo que cuenta el juego por su registro (kcd.log), que escribe el mod de BodyLink (`mods/kcd2`).
+//! Lo que cuenta el juego por su registro (kcd.log), que escribe el mod de BodyLink (`mods/kcd2`), y lo que se le dice al
+//! mod: un archivo de Lua en su carpeta, que lee diez veces por segundo. Es la única entrada que tiene un mod.
 
 use std::{
     fs::File,
@@ -18,8 +19,17 @@ const LOG: &str = r"steamapps\common\KingdomComeDeliverance2\kcd.log";
 /// El mod escribe al menos cada 2 segundos: si calla más, el juego está cerrado o en un menú.
 const CALLADO: i64 = 5000;
 
+/// Cada cuánto se escribe aunque no cambie nada: si el mod deja de ver cambios, quita el tope.
+const PULSO: i64 = 500;
+
+#[derive(Default)]
+struct Estado {
+    ultimo: Option<Game>,
+    tope: Option<f64>,
+}
+
 #[derive(Clone, Default)]
-pub struct Juego(Arc<Mutex<Option<Game>>>);
+pub struct Juego(Arc<Mutex<Estado>>);
 
 /// El registro del juego, en la biblioteca de Steam en que esté instalado.
 fn busca() -> Option<PathBuf> {
@@ -41,7 +51,12 @@ impl Juego {
 
     /// Lo último, si el juego sigue contando.
     pub fn ultimo(&self) -> Option<Game> {
-        self.0.lock().unwrap().filter(|g| ahora() - g.at < CALLADO)
+        self.0.lock().unwrap().ultimo.filter(|g| ahora() - g.at < CALLADO)
+    }
+
+    /// El tope de velocidad del personaje (km/h), o `None` para dejarle como es.
+    pub fn pon_tope(&self, kmh: Option<f64>) {
+        self.0.lock().unwrap().tope = kmh;
     }
 
     fn hilo(&self) {
@@ -55,8 +70,24 @@ impl Juego {
         // Lo que ya hubiera escrito es viejo.
         let mut pos = std::fs::metadata(&ruta).map_or(0, |m| m.len());
         let mut resto = Vec::new();
+        let mod_dir = ruta.parent().map(|p| p.join(r"Mods\bodylink")).unwrap_or_default();
+        let (mut dicho, mut pulso) = ((String::new(), i64::MIN / 2), 0u32);
         loop {
             std::thread::sleep(Duration::from_millis(40));
+            if self.ultimo().is_some() {
+                // En metros por segundo; 150 es lo que trae el juego. El Lua del juego solo guarda unas 7 cifras: `n`, corto.
+                let tope = self.0.lock().unwrap().tope.map_or("150".to_string(), |v| format!("{:.2}", v / 3.6));
+                let t = ahora();
+                if t - dicho.1 >= if tope == dicho.0 { PULSO } else { 80 } {
+                    pulso = (pulso + 1) % 10_000;
+                    let tmp = mod_dir.join("orden.tmp");
+                    let texto = format!("BodyLink.tope = {tope} BodyLink.n = {pulso}\n");
+                    // Si el juego lo está leyendo justo ahora, en la siguiente vuelta.
+                    if std::fs::write(&tmp, texto).and_then(|()| std::fs::rename(&tmp, mod_dir.join("orden.lua"))).is_ok() {
+                        dicho = (tope, t);
+                    }
+                }
+            }
             let Ok(mut f) = File::open(&ruta) else { continue };
             let largo = f.metadata().map_or(0, |m| m.len());
             if largo < pos {
@@ -75,7 +106,7 @@ impl Juego {
             for l in texto.lines() {
                 media = (l.contains("[BodyLink] pos") && !l.contains(" t=")).then(|| l.to_string());
                 if media.is_none() && let Some(g) = lector.line(l, ahora()) {
-                    *self.0.lock().unwrap() = Some(g);
+                    self.0.lock().unwrap().ultimo = Some(g);
                 }
             }
             resto = media.unwrap_or_default().into_bytes();
