@@ -110,7 +110,8 @@ impl Juego {
                 fallos = 0;
                 let [x, y, z] = s.pos;
                 let h = s.rumbo.map_or(String::new(), |h| format!(" h={h:.0}"));
-                let linea = format!("[BodyLink] pos {x:.2} {y:.2} {z:.2} c=0 d=0 m={}{h} t={:.3}", s.vehiculo as u8, desde.elapsed().as_secs_f64());
+                let a = s.aguante.map_or(String::new(), |a| format!(" s={:.1}", a * 100.0));
+                let linea = format!("[BodyLink] pos {x:.2} {y:.2} {z:.2} c=0 d=0 m={}{h}{a} t={:.3}", s.vehiculo as u8, desde.elapsed().as_secs_f64());
                 if let Some(g) = lector.line(&linea, ahora()) {
                     self.0.lock().unwrap().ultimo = Some(g);
                     apunta(&mut log, &format!("{linea} v={:.1}", g.speed));

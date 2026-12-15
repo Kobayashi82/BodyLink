@@ -4,13 +4,16 @@
 //!
 //! El jugador: gestor en ejecutable+0x7bc7568 → lista (+0x40, cuántos en +0x38) → el de número 0 (+0x88) → su entidad
 //! (+0x70). De la entidad: la posición, 3 f64 en +0xc8 (z arriba, metros); el giro, 9 f32 en +0xe0, con la fila 1 hacia
-//! delante; y en +0x70 su padre, que solo tiene subido a un vehículo.
+//! delante; y en +0x70 su padre, que solo tiene subido a un vehículo. Su aguante: el componente de vida (entidad +0x54e0,
+//! comprobado por su tabla virtual, ejecutable+0x3d7cbb0), f32 en +0x110 de un máximo en +0x104.
 
 pub const EXE: &str = "ds.exe";
 pub const APP: &str = "1850570";
 pub const BUILD: &str = "13300582";
 
 const GESTOR: u64 = 0x7bc7568;
+const VIDA: u64 = 0x54e0;
+const VIDA_TABLA: u64 = 0x3d7cbb0;
 
 use crate::memoria::Proceso;
 
@@ -20,6 +23,8 @@ pub struct Sam {
     /// Hacia dónde mira, en grados: 0 hacia +x y 90 hacia +y.
     pub rumbo: Option<f64>,
     pub vehiculo: bool,
+    /// De 0 a 1.
+    pub aguante: Option<f64>,
 }
 
 pub fn lee(p: &Proceso) -> Option<Sam> {
@@ -39,5 +44,9 @@ pub fn lee(p: &Proceso) -> Option<Sam> {
     let (fx, fy) = (giro[3] as f64, giro[4] as f64);
     let rumbo = (fx.abs() + fy.abs() > 0.01).then(|| fy.atan2(fx).to_degrees());
     let vehiculo = p.lee::<u64>(e + 0x70).is_some_and(|v| v != 0);
-    Some(Sam { pos, rumbo, vehiculo })
+    let aguante = p.puntero(e + VIDA).filter(|v| p.lee::<u64>(*v) == Some(p.base + VIDA_TABLA)).and_then(|v| {
+        let (hay, max) = (p.lee::<f32>(v + 0x110)?, p.lee::<f32>(v + 0x104)?);
+        (max > 0.0 && hay.is_finite()).then(|| (hay / max).clamp(0.0, 1.0) as f64)
+    });
+    Some(Sam { pos, rumbo, vehiculo, aguante })
 }

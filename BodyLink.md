@@ -327,8 +327,10 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
   `%APPDATA%\com.kobayashi82.bodylink\ds.log`). Con eso, la cuesta y su velocidad. No hay forma segura de frenarle, pero su
   stick es progresivo (medido con la cinta simulada): por debajo de 0,25 se para, desde 0,3 anda a 6 km/h y sube hasta 13 a
   fondo; L3 (una pulsación) esprinta a 22,7. BodyLink inclina el stick según la cinta (de 0,3 al mínimo a fondo al
-  trotar) y lo corrige mirando a cuánto va Sam. Sin marcha intermedia: trotando sigue a 13. Sin leer aún: aguante, carga,
-  escenas y combate.
+  trotar) y lo corrige mirando a cuánto va Sam. Sin marcha intermedia: trotando sigue a 13. También lee su aguante (como
+  en los otros: agotado esprintando, la cinta baja a trotar). Sin leer aún: carga, escenas y combate. Se le podría hacer un
+  mod de verdad (meter código en el juego, como openstrand), pero nadie ha encontrado cómo cambiar la velocidad de Sam: con el
+  stick basta (decidido el 15-12-2026).
 - **On the Beach** (`DS2.exe`): sin Denuvo y con cargador de ASI. Código publicado en `gutzufuss1477/DS2-Mods` (versión
   1.10.89.0), pero la posición de Sam no aparece ahí. Hay tablas de Cheat Engine con coordenadas y velocidad en FearLess.
   El mod 84 de Nexus pone la velocidad de andar de 1 a 100, así que el juego admite velocidades intermedias.
