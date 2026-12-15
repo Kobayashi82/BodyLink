@@ -49,8 +49,11 @@ const TILT_MIN: f64 = 2.0;
 const TILT_HOLD: i64 = 4000;
 /// Por debajo de estos km/h, el personaje está quieto, y la inclinación no se toca.
 const STILL: f64 = 0.5;
-/// Agotado el aguante, no se vuelve a esprintar hasta tener este tanto (de 0 a 1).
-const RESTED: f64 = 1.0 / 3.0;
+/// Agotado el aguante, no se vuelve a esprintar hasta tenerlo lleno. El máximo baja con el hambre, el sueño o las heridas, y
+/// no siempre llega al de antes: si deja de subir durante `FULL_HOLD`, por encima de `FULL_MIN`, también está lleno.
+const FULL: f64 = 0.95;
+const FULL_MIN: f64 = 0.2;
+const FULL_HOLD: i64 = 1500;
 /// Para dejar de esprintar hay que bajar esto del umbral: en el borde, no parpadea.
 const HYST: f64 = 0.3;
 /// En la cuenta atrás, una vibración cada tanto.
@@ -111,6 +114,9 @@ pub struct Motor {
     pub hands: bool,
     /// El personaje se ha quedado sin aguante: ni esprintar ni subir hasta que lo recupere.
     pub tired: bool,
+    /// El aguante más alto desde que se agotó, y cuándo se vio.
+    #[serde(skip)]
+    recovered: (f64, i64),
     /// Pedido desde la ventana o el icono: como pulsar su botón.
     #[serde(skip)]
     ask_hands: bool,
@@ -180,7 +186,7 @@ impl Default for Motor {
 impl Motor {
     pub fn new() -> Self {
         Self {
-            mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
+            mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, recovered: (0.0, 0), ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
             prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, forward_since: None, button_since: None, busy_at: i64::MIN / 2, wait_release: false,
             cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
@@ -423,9 +429,14 @@ impl Motor {
         let stamina = game.and_then(|g| g.stamina).filter(|_| c.rest);
         let trot = (c.sprint_at - HYST - 0.1).max(MIN);
         if self.tired {
-            self.tired = stamina.is_some_and(|s| s < RESTED);
+            if let Some(s) = stamina.filter(|s| *s > self.recovered.0 + 0.002) {
+                self.recovered = (s, now);
+            }
+            let (most, at) = self.recovered;
+            self.tired = stamina.is_some() && most < FULL && !(most >= FULL_MIN && now - at >= FULL_HOLD);
         } else if self.sprinting && stamina.is_some_and(|s| s <= 0.005) {
             self.tired = true;
+            self.recovered = (0.0, now);
             out.beep = Some(Beep::Tired);
             self.target = self.target.min(trot);
         }
@@ -891,8 +902,14 @@ mod tests {
         r.hold(120, 0, -1.0);
         r.hold(3000, 0, 0.0);
         assert!(r.m.target < 3.8);
-        // Recuperado, no sube sola; con L3, sí.
-        r.game = left(0.5);
+        // A medias, todavía no.
+        for s in 1..8 {
+            r.game = left(s as f64 / 10.0);
+            r.hold(500, 0, 0.0);
+            assert!(r.m.tired);
+        }
+        // Lleno, aunque el máximo haya bajado: no sube sola; con L3, sí.
+        r.game = left(0.8);
         let (_, b) = r.hold(8000, 0, 0.0);
         assert!(!r.m.tired && b.speed < 3.8, "nunca sola");
         r.hold(50, b::L3, 0.0);
