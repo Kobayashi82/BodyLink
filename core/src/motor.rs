@@ -39,9 +39,6 @@ pub const MIN: f64 = 0.8;
 const LONG: i64 = 700;
 /// Lo pedido con el stick no se aleja más que esto de lo que marca la cinta: al soltar, se queda casi donde está.
 const LEAD: f64 = 1.5;
-/// Tras una orden se espera a que la cinta conteste antes de mandar otra; si no contesta, esto. Con órdenes seguidas no
-/// manda ni un dato.
-const EVERY: i64 = 2500;
 /// El combate tiene que llevar acabado este rato para volver al modo cinta.
 const CALM: i64 = 1500;
 /// Entre dos cambios de inclinación, al menos esto: el motor que la mueve es lento.
@@ -368,9 +365,11 @@ impl Motor {
 
         // Los botones de BodyLink no llegan al juego mientras se anda.
         out.pad.buttons &= !run;
-        let mut now_please = pressed & pause != 0;
+        let stop_now = pressed & pause != 0;
+        // Un cambio entero (un toque, L3): no hace falta juntarlo con más.
+        let mut whole = false;
         if pressed & run != 0 {
-            now_please = true;
+            whole = true;
             if self.target >= c.sprint_at {
                 self.target = self.cruise.min(c.sprint_at - 0.5);
             } else {
@@ -391,7 +390,7 @@ impl Motor {
             } else if forward.abs() >= TAP && self.push.is_none_or(|(_, up)| up != (forward > 0.0)) {
                 self.push = Some((now, forward > 0.0));
                 self.target = (self.target + c.step.copysign(forward)).clamp(MIN, c.run.max(self.target));
-                now_please = true;
+                whole = true;
             } else if self.push.is_none_or(|(t, _)| now - t >= RAMP) {
                 self.throttle(forward, dt, belt.speed, c);
             }
@@ -413,7 +412,7 @@ impl Motor {
             self.target = self.target.min(c.max_speed);
             self.set(&mut out, now, c, self.target, belt.incline);
         }
-        self.speed_order(&mut out, now, c, &belt, game, forward.abs() > DEAD && !self.wait_release, now_please);
+        self.speed_order(&mut out, now, c, &belt, game, forward.abs() > DEAD && !self.wait_release && !whole, stop_now);
 
         let braking = self.standing && self.real > MIN + 0.2;
         if self.standing && !braking {
@@ -450,8 +449,9 @@ impl Motor {
         ((moved || (to - is).abs() >= 0.8) && now - at >= TILT).then(|| to.round())
     }
 
-    /// Manda la velocidad pedida si ha cambiado, dejando hablar a la cinta entre una orden y otra. `pushing`:
-    /// el stick sigue empujando, y conviene juntar el cambio. `urgent`: ya mismo.
+    /// Manda la velocidad pedida si ha cambiado. Nunca dos órdenes sin que la cinta haya contestado a la primera: con órdenes
+    /// seguidas no manda datos, se la daría por perdida y se pararía. Lo que se pida entre medias va junto en la siguiente.
+    /// `pushing`: el stick sigue empujando, y conviene juntar el cambio. `urgent`: el botón de parar, que no espera.
     fn speed_order(&mut self, out: &mut Output, now: i64, c: &Config, belt: &Belt, game: Option<Game>, pushing: bool, urgent: bool) {
         let tilt = self.tilt_to(now, c, belt, game);
         let to = tenth(self.target.min(c.max_speed));
@@ -459,7 +459,7 @@ impl Motor {
         if (to == self.sent.0 && tilt.is_none()) || (pushing && !end && !urgent && (to - self.sent.0).abs() < JUMP) {
             return;
         }
-        if urgent || belt.at > self.sent.1 || now - self.sent.1 >= EVERY {
+        if urgent || belt.at > self.sent.1 {
             if let Some(v) = tilt {
                 (self.tilt, self.tilt_confirmed) = (Some((v, now)), false);
             }
@@ -820,6 +820,29 @@ mod tests {
         let (_, b) = r.hold(30_000, 0, 0.0);
         assert_eq!(b.incline, 0.0, "cuesta abajo, llano");
         assert!(!r.stopped());
+    }
+
+    #[test]
+    fn many_quick_taps_never_stop_it() {
+        // Lo que le pasaba al usuario: cada toque mandaba su orden, la cinta callaba y se paraba.
+        let mut r = Rig::started();
+        for (n, way) in [(12, 1.0), (12, -1.0), (30, 1.0), (30, -1.0), (8, 1.0)] {
+            for _ in 0..n {
+                r.hold(80, 0, way);
+                r.hold(90, 0, 0.0);
+            }
+        }
+        for _ in 0..20 {
+            r.hold(80, b::L3, 0.0);
+            r.hold(90, 0, 0.0);
+        }
+        for _ in 0..20 {
+            r.hold(80, 0, 1.0);
+            r.hold(90, b::GUIDE, 0.0);
+        }
+        let (_, b) = r.hold(10_000, 0, 0.0);
+        assert!(!r.stopped() && b.phase == Phase::Running);
+        assert!((b.speed - r.m.target).abs() < 0.11, "y acaba donde se pidió: {} y {}", b.speed, r.m.target);
     }
 
     #[test]
