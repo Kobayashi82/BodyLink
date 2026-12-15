@@ -36,6 +36,8 @@ const RAMP: i64 = 500;
 /// Para arrancar la cinta: el stick así de adelante durante este tiempo.
 const START: f64 = 0.8;
 const START_HOLD: i64 = 800;
+/// Andando, el stick atrás mantenido este rato (ms) baja la cinta al mínimo de una vez.
+const BACK_HOLD: i64 = 1000;
 /// Lo más despacio que va la cinta.
 pub const MIN: f64 = 0.8;
 /// Mantener el botón de parar este tiempo para la cinta del todo.
@@ -151,6 +153,9 @@ pub struct Motor {
     /// Desde cuándo se mantiene el botón de parar.
     #[serde(skip)]
     button_since: Option<i64>,
+    /// Desde cuándo se tira del stick hacia atrás andando.
+    #[serde(skip)]
+    back_since: Option<i64>,
     /// La última vez que el juego pedía el mando tal cual.
     #[serde(skip)]
     busy_at: i64,
@@ -197,7 +202,7 @@ impl Motor {
     pub fn new() -> Self {
         Self {
             mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, locked: false, jumped: false, recovered: (0.0, 0), ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
-            prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, trot_held: false, forward_since: None, button_since: None, busy_at: i64::MIN / 2, wait_release: false,
+            prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, trot_held: false, forward_since: None, button_since: None, back_since: None, busy_at: i64::MIN / 2, wait_release: false,
             cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
     }
@@ -477,6 +482,15 @@ impl Motor {
                 self.target = (self.target + d).clamp(MIN, c.run.max(self.target));
                 self.standing = self.target <= MIN;
             }
+        }
+        // Un segundo atrás: al mínimo, y sigue andando. Para pararse, soltar y volver a tirar.
+        if forward < -DEAD && !self.wait_release && !self.standing && self.target > MIN {
+            if now - *self.back_since.get_or_insert(now) >= BACK_HOLD {
+                (self.target, self.wait_release, whole) = (MIN, true, true);
+                self.jumped = false;
+            }
+        } else {
+            self.back_since = None;
         }
         if !self.wait_release && !(self.standing && forward < 0.0) {
             if forward.abs() < DEAD {
@@ -810,9 +824,15 @@ mod tests {
 
     #[test]
     fn back_to_the_minimum_he_stands_but_the_belt_goes_on() {
-        let mut r = Rig::at(3.0);
+        let mut r = Rig::at(5.0);
+        r.hold(900, 0, -1.0);
+        assert!(r.m.target > 3.0, "menos de un segundo: baja poco a poco ({})", r.m.target);
         let (o, b) = r.hold(12_000, 0, -1.0);
-        assert_eq!((b.phase, b.speed, o.pad.ly), (Phase::Running, MIN, 0), "sin soltar, no anda hacia atrás");
+        assert_eq!((b.phase, b.speed, r.m.target), (Phase::Running, MIN, MIN), "un segundo: al mínimo de una vez");
+        assert!(!r.m.standing && o.pad.ly > 0, "y sigue andando, aunque no se suelte");
+        r.hold(100, 0, 0.0);
+        let (o, b) = r.hold(1000, 0, -1.0);
+        assert_eq!((b.phase, b.speed, o.pad.ly), (Phase::Running, MIN, 0), "soltar y tirar al mínimo: se para");
         assert!(r.m.standing && !r.stopped());
         r.hold(100, 0, 0.0);
         let (o, _) = r.hold(100, 0, -1.0);

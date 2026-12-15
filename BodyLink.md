@@ -127,7 +127,8 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 - **La cinta no se para sola** (decidido el 15-12-2026, por la cuenta atrás): con el personaje quieto va al mínimo, y al
   empujar el stick anda al momento.
 - **Acelerar y frenar**: cada toque del stick sube o baja un escalón (0,5 km/h); mantenido, sigue cambiando poco a poco; al
-  soltar, se queda. Atrás hasta el mínimo, el personaje se para. Tras soltar, atrás es andar hacia atrás.
+  soltar, se queda. Atrás mantenido un segundo, al mínimo de una vez, y el personaje sigue andando. Ya en el mínimo, atrás
+  lo para; tras soltar, atrás es andar hacia atrás.
 - **El botón central de Stadia**: un toque, el personaje quieto y la cinta al mínimo; mantenido, la cinta se para y el
   mando pasa tal cual. Otro toque sale de ahí.
 - **Manos libres** (el Asistente): el mando pasa tal cual y la cinta va al mínimo, para coger flores o andar por una casa.
@@ -346,7 +347,8 @@ Marchas del caballo según la cadencia:
   velocidad, y el plugin le pone ese tope (su «move blend ratio»). Más rápido de lo que piden los mandos no se le puede
   hacer ir: la marcha la da BodyLink con el mando virtual y el tope la recorta. Medido en llano: con el stick a medias anda
   a 4,8 km/h, a fondo a 7,4, con A mantenido corre a 14,5 y pulsándolo seguido esprinta a 24,4 (estilo `tap`). Cuesta arriba
-  el juego le frena: va algo más lento de lo pedido.
+  el juego le frena. La tabla de velocidades que da el propio juego no vale (con ella iba un 25-30 % más lento de lo pedido,
+  visto en la cinta): el plugin usa la medida y corrige sobre la marcha mirando a cuánto va de verdad (`a=` en el registro).
   Si BodyLink calla 1,5 s, Arthur vuelve a ser normal. Lo que pasa queda en `%APPDATA%\com.kobayashi82.bodylink\rdr2.log`.
 - Script Hook RDR2 (dev-c.com) no se puede redistribuir: el zip va en `mods/rdr2/terceros`, fuera del repo. Cierra el juego
   al entrar en Red Dead Online: para jugar en línea, `--quitar`.

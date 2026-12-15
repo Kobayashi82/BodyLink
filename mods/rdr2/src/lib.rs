@@ -24,6 +24,9 @@ use std::{
 const BODYLINK: &str = "127.0.0.1:7113";
 const CADA: Duration = Duration::from_millis(250);
 const CALLADO: Duration = Duration::from_millis(1500);
+/// Ratio y m/s de Arthur en llano, medidos con él andando, corriendo y esprintando (2026-12-15). Lo que da el propio juego
+/// (`COMPUTE_*`) le hacía ir un 25-30 % más lento de lo pedido.
+const TABLA: [(f32, f32); 8] = [(0.0, 0.0), (1.0, 1.34), (1.26, 1.78), (1.31, 1.86), (1.58, 2.67), (1.67, 3.22), (1.82, 4.14), (3.0, 6.78)];
 
 #[link(name = "ScriptHookRDR2", kind = "raw-dylib")]
 unsafe extern "C" {
@@ -127,8 +130,11 @@ struct Mod {
     oido: Instant,
     puesto: bool,
     enviado: Instant,
-    /// m/s de Arthur a ratio 0, 1, 2 y 3, medidos al empezar.
+    /// Lo que dice el juego que va a cada ratio, solo para el registro: no casa con lo que va de verdad.
     marchas: Option<[f32; 4]>,
+    /// Lo que se suma al ratio de la tabla, aprendido de la velocidad de verdad, y la última imagen.
+    ajuste: f32,
+    antes: Instant,
 }
 
 impl Mod {
@@ -149,15 +155,24 @@ impl Mod {
         self.apunta(&format!("marchas {:?} (km/h: {:.1} {:.1} {:.1})", self.marchas, s[0] * 3.6, s[1] * 3.6, s[2] * 3.6));
     }
 
-    /// El ratio que da esta velocidad, entre las marchas medidas.
+    /// El ratio que da esta velocidad (m/s), con la tabla medida en llano, más lo aprendido mirando cómo va de verdad.
     fn ratio(&self, ms: f32) -> f32 {
-        let m = self.marchas.unwrap_or([0.0, 1.6, 4.0, 6.5]);
-        for i in 1..4 {
-            if ms <= m[i] {
-                return (i - 1) as f32 + (ms - m[i - 1]) / (m[i] - m[i - 1]);
+        let mut r = 3.0;
+        for w in TABLA.windows(2) {
+            let ((r0, s0), (r1, s1)) = (w[0], w[1]);
+            if ms <= s1 {
+                r = r0 + (r1 - r0) * ((ms - s0) / (s1 - s0)).max(0.0);
+                break;
             }
         }
-        3.0
+        r + self.ajuste
+    }
+
+    /// Va más lento de lo pedido (una cuesta, o la tabla no casa): se le suelta un poco; más rápido, se le frena.
+    fn aprende(&mut self, pedido: f32, v: f32, dt: f32) {
+        if v > 0.3 {
+            self.ajuste = (self.ajuste + 0.4 * (pedido - v) * dt).clamp(-0.8, 0.8);
+        }
     }
 
     fn escucha(&mut self) {
@@ -189,6 +204,9 @@ impl Mod {
         let tope = self.tope.filter(|_| self.oido.elapsed() < CALLADO && a_pie);
         if let Some(kmh) = tope {
             // Se pone en cada imagen: el juego lo olvida en la siguiente.
+            let dt = self.antes.elapsed().as_secs_f32().min(0.1);
+            let v: f32 = llama(GET_ENTITY_SPEED, &[ped(p)]);
+            self.aprende((kmh / 3.6) as f32, v, dt);
             let r = self.ratio((kmh / 3.6) as f32).clamp(0.0, 3.0);
             llama::<u64>(SET_PED_MAX_MOVE_BLEND_RATIO, &[ped(p), f(r)]);
             llama::<u64>(SET_PED_MIN_MOVE_BLEND_RATIO, &[ped(p), f(r)]);
@@ -200,6 +218,7 @@ impl Mod {
             llama::<u64>(SET_PED_MIN_MOVE_BLEND_RATIO, &[ped(p), f(0.0)]);
             self.puesto = false;
         }
+        self.antes = Instant::now();
         if self.enviado.elapsed() < CADA {
             return;
         }
@@ -214,8 +233,8 @@ impl Mod {
         let t: i32 = llama(GET_GAME_TIMER, &[]);
         let h = if fx.abs() + fy.abs() > 0.01 { format!(" h={:.0}", fy.atan2(fx).to_degrees()) } else { String::new() };
         let linea = format!(
-            "[BodyLink] pos {x:.2} {y:.2} {z:.2} c={} d={} m={}{h} s={:.1} v={v:.2} r={} t={:.3}",
-            c as u8, d as u8, m as u8, s * 100.0, tope.map_or("-".into(), |k| format!("{k:.1}")), t as f64 / 1000.0
+            "[BodyLink] pos {x:.2} {y:.2} {z:.2} c={} d={} m={}{h} s={:.1} v={v:.2} r={} a={:.2} t={:.3}",
+            c as u8, d as u8, m as u8, s * 100.0, tope.map_or("-".into(), |k| format!("{k:.1}")), self.ajuste, t as f64 / 1000.0
         );
         if let Some(red) = self.red.as_ref() {
             let _ = red.send_to(linea.as_bytes(), BODYLINK);
@@ -231,7 +250,7 @@ extern "C" fn principal() {
             let _ = std::fs::create_dir_all(&d);
             File::create(d.join("rdr2.log")).ok()
         });
-        let mut m = Mod { log, red, tope: None, oido: Instant::now(), puesto: false, enviado: Instant::now(), marchas: None };
+        let mut m = Mod { log, red, tope: None, oido: Instant::now(), puesto: false, enviado: Instant::now(), marchas: None, ajuste: 0.0, antes: Instant::now() };
         m.apunta(&format!("BodyLink {} para RDR2, red={}", env!("CARGO_PKG_VERSION"), m.red.is_some()));
         loop {
             m.vuelta();
