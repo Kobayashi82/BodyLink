@@ -6,7 +6,7 @@
 -- los temporizadores ni los avisos de UIAction llegan nunca (probado).
 -- Y lee de BodyLink el tope de velocidad del personaje (orden.lua, en la carpeta del mod), para que vaya con la cinta. Solo
 -- cambia eso (p_max_player_velocity), y lo devuelve a lo normal si BodyLink calla. Formato de cada línea:
---   [BodyLink] pos <x> <y> <z> c=<combate> d=<diálogo> m=<a caballo> h=<rumbo, en grados> t=<segundos>      (1 sí, 0 no, -1 no se sabe)
+--   [BodyLink] pos <x> <y> <z> c=<combate> d=<diálogo> m=<a caballo> h=<rumbo, en grados> s=<aguante> t=<segundos>      (1 sí, 0 no, -1 no se sabe)
 -- Al empezar escribe también qué funciones del juego encuentra ([BodyLink] prueba ...), para saber qué se puede usar.
 
 BodyLink = BodyLink or {}
@@ -56,6 +56,12 @@ function BodyLink.Rumbo(p)
   return math.deg(math.atan2(v.y, v.x))
 end
 
+-- El aguante que queda. nil si no se puede saber.
+function BodyLink.Aguante(p)
+  local ok, v = pcall(function() return p.soul:GetState("stamina") end)
+  return ok and type(v) == "number" and v or nil
+end
+
 function BodyLink.Mira()
   local p = player
   if p and not BodyLink.probado then BodyLink.Prueba() end
@@ -69,10 +75,11 @@ function BodyLink.Mira()
       local a = BodyLink.ultima
       local lejos = not a or math.abs(pos.x - a.x) + math.abs(pos.y - a.y) + math.abs(pos.z - a.z) > BodyLink.paso
       local h = BodyLink.Rumbo(p)
+      local s = BodyLink.Aguante(p)
       local giro = h and BodyLink.rumbo and math.abs((h - BodyLink.rumbo + 540) % 360 - 180) > 15
       BodyLink.callado = (BodyLink.callado or 0) + BodyLink.ms
       if lejos or giro or estado ~= BodyLink.estado or BodyLink.callado >= BodyLink.latido then
-        log(string.format("pos %.2f %.2f %.2f c=%d d=%d m=%d%s t=%.2f", pos.x, pos.y, pos.z, c, d, m, h and string.format(" h=%.0f", h) or "", os.clock()))
+        log(string.format("pos %.2f %.2f %.2f c=%d d=%d m=%d%s%s t=%.2f", pos.x, pos.y, pos.z, c, d, m, h and string.format(" h=%.0f", h) or "", s and string.format(" s=%.1f", s) or "", os.clock()))
         BodyLink.ultima = { x = pos.x, y = pos.y, z = pos.z }
         BodyLink.estado = estado
         BodyLink.rumbo = h

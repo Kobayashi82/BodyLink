@@ -1,6 +1,6 @@
 //! Lo que cuenta el juego: dónde está el personaje y qué está haciendo. Lo escribe el mod en el registro del juego, una
 //! línea cada cuarto de segundo mientras se mueve:
-//!   [BodyLink] pos <x> <y> <z> c=<combate> d=<diálogo> m=<a caballo> h=<rumbo> t=<segundos>
+//!   [BodyLink] pos <x> <y> <z> c=<combate> d=<diálogo> m=<a caballo> h=<rumbo> s=<aguante> t=<segundos>
 //! El rumbo es hacia dónde mira, en grados: 0 hacia +x y 90 hacia +y.
 
 use std::collections::VecDeque;
@@ -29,6 +29,8 @@ pub struct Game {
     pub height: f64,
     /// Lo que sube el terreno hacia donde va (o hacia donde mira, quieto), en %; bajando, negativo.
     pub slope: f64,
+    /// Aguante que queda, de 0 a 1, si el juego lo dice.
+    pub stamina: Option<f64>,
     /// Milisegundos (del reloj de quien llama) de la última línea.
     pub at: i64,
 }
@@ -40,6 +42,8 @@ pub struct Reader {
     road: VecDeque<(f64, [f64; 3])>,
     /// Hacia dónde va, o mira: vector de longitud 1.
     way_to: Option<(f64, f64)>,
+    /// El aguante más alto que se ha visto: el máximo no lo dice el juego.
+    stamina_max: f64,
     /// El rumbo que mantiene la mirada, y desde cuándo.
     gaze: Option<(f64, f64)>,
     way: f64,
@@ -76,6 +80,12 @@ impl Reader {
                 Some(("d", v)) => g.dialog = v == "1",
                 Some(("m", v)) => g.mounted = v == "1",
                 Some(("h", v)) => look = v.parse::<f64>().ok(),
+                Some(("s", v)) => {
+                    if let Ok(v) = v.parse::<f64>() {
+                        self.stamina_max = self.stamina_max.max(v);
+                        g.stamina = Some(if self.stamina_max > 0.0 { v / self.stamina_max } else { 0.0 });
+                    }
+                }
                 Some(("t", v)) => t = v.parse().unwrap_or(t),
                 _ => {}
             }
@@ -146,7 +156,10 @@ mod tests {
         let g = r.line("[BodyLink] pos 2894.63 2918.21 106.75 c=1 d=0 m=0 t=10.25", 260).unwrap();
         assert!(g.combat && (g.speed - 7.2).abs() < 0.01, "medio metro en un cuarto de segundo: {}", g.speed);
         let g = r.line("[BodyLink] pos 100.0 100.0 10.0 c=0 d=0 m=0 t=10.50", 500).unwrap();
-        assert_eq!(g.speed, 0.0, "un viaje rápido no es correr");
+        assert_eq!((g.speed, g.stamina), (0.0, None), "un viaje rápido no es correr");
+        r.line("[BodyLink] pos 100.0 100.0 10.0 c=0 d=0 m=0 s=160.0 t=10.75", 750);
+        let g = r.line("[BodyLink] pos 100.0 100.0 10.0 c=0 d=0 m=0 s=40.0 t=11.00", 1000).unwrap();
+        assert_eq!(g.stamina, Some(0.25));
     }
 
     #[test]

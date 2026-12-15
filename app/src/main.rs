@@ -17,7 +17,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bodylink_core::{Belt, Order, Phase, config::{Config, GAMES}, game::Game, motor::Motor, pad::Pad, sim::Sim};
+use bodylink_core::{Belt, Order, Phase, config::{Config, GAMES}, game::Game, motor::{Beep, Motor}, pad::Pad, sim::Sim};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
@@ -143,10 +143,17 @@ fn bucle(handle: AppHandle) {
         if real.is_none() {
             vibrando = None;
         }
-        if let Some(entra) = out.beep.filter(|_| c.beep) {
+        if let Some(cual) = out.beep.filter(|_| c.beep) {
             // Tarda lo que dura: fuera del bucle.
             std::thread::spawn(move || unsafe {
-                let _ = windows::Win32::System::Diagnostics::Debug::Beep(if entra { 1200 } else { 500 }, 120);
+                let notas: &[u32] = match cual {
+                    Beep::HandsOn => &[1200],
+                    Beep::HandsOff => &[500],
+                    Beep::Tired => &[800, 600, 400],
+                };
+                for n in notas {
+                    let _ = windows::Win32::System::Diagnostics::Debug::Beep(*n, 120);
+                }
             });
         }
         faltan = faltan.max(out.rumble);

@@ -54,7 +54,7 @@ function Resumen({ e, ir }: { e: Estado; ir: (v: Vista) => void }) {
         <Juego e={e} />
       </div>
       <div className="bloque ahora">
-        <div><small>Ahora</small><strong>{m.paused ? "En pausa" : m.hands ? "Manos libres" : m.free ? "Mando normal" : b?.phase === "running" ? m.standing ? "Quieto, con la cinta al mínimo" : (m.mode === "run" ? (m.sprinting ? "Corriendo" : "Acelerando para correr") : "Andando") : "Cinta parada"}</strong></div>
+        <div><small>Ahora</small><strong>{m.paused ? "En pausa" : m.tired ? "Sin aguante: a trotar" : m.hands ? "Manos libres" : m.free ? "Mando normal" : b?.phase === "running" ? m.standing ? "Quieto, con la cinta al mínimo" : (m.mode === "run" ? (m.sprinting ? "Corriendo" : "Acelerando para correr") : "Andando") : "Cinta parada"}</strong></div>
         <div><small>Velocidad pedida</small><strong>{b?.phase === "running" ? `${num(m.target)} km/h` : "—"}</strong></div>
         <div><small>Cinta</small><strong>{b ? `${num(b.phase === "running" ? m.real : b.speed)} km/h · ${num(b.incline, 0)} %` : "—"}</strong></div>
       </div>
@@ -69,7 +69,7 @@ function Resumen({ e, ir }: { e: Estado; ir: (v: Vista) => void }) {
 /** Lo que cuenta el mod del juego. */
 function Juego({ e }: { e: Estado }) {
   const g = e.vivo.game;
-  return <Luz ok={g ? true : null} titulo="El juego">{!g ? "No cuenta nada: está cerrado, en un menú, o sin el mod." : `${g.dialog ? "En un diálogo" : g.combat ? "En combate" : g.mounted ? "A caballo" : "Andando por ahí"}, a ${num(g.speed)} km/h, con una cuesta del ${num(g.slope, 0)} %.${e.motor.fleeing ? " Sigues corriendo: toca el botón de parar para pelear." : ""}`}</Luz>;
+  return <Luz ok={g ? true : null} titulo="El juego">{!g ? "No cuenta nada: está cerrado, en un menú, o sin el mod." : `${g.dialog ? "En un diálogo" : g.combat ? "En combate" : g.mounted ? "A caballo" : "Andando por ahí"}, a ${num(g.speed)} km/h, con una cuesta del ${num(g.slope, 0)} %${g.stamina !== null ? ` y el ${num(g.stamina * 100, 0)} % de aguante` : ""}.${e.motor.fleeing ? " Sigues corriendo: toca el botón de parar para pelear." : ""}`}</Luz>;
 }
 
 /** Los dos mandos en directo y la cinta, de verdad o simulada. */
@@ -244,7 +244,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
           {sino("closeHides", "Al cerrar la ventana, seguir junto al reloj", "Si no, se cierra del todo y el juego se queda sin mando. Al salir, siempre se para antes la cinta.")}
           {sino("hideInGame", "Esconderse al empezar a jugar", "Cuando se abre uno de los juegos de la pestaña Juegos.")}
           <ConWindows />
-          {sino("beep", "Pitar con manos libres", "Agudo al entrar y grave al volver a la cinta.")}
+          {sino("beep", "Pitar", "Agudo al entrar en manos libres, grave al volver a la cinta, y tres notas bajando cuando el personaje se queda sin aguante.")}
         </div>
       ) : vista === "mando" ? (
         <div className="ajustes">
@@ -265,6 +265,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
             <div><h3>Inclinarse con las cuestas del juego</h3><p className="soft">Cuesta arriba, la cinta se inclina con el terreno, hasta el máximo. Cuesta abajo, llana. Mientras el juego cuenta, manda siempre él: lo que cambies en la cinta se deshace. Hace falta el mod.</p></div>
             <button className={`go b ${c.slope ? "si" : ""}`} role="switch" aria-checked={c.slope} onClick={() => guarda({ ...c, slope: !c.slope })}>{c.slope ? "Sí" : "No"}</button>
           </div>
+          <Interruptor nombre="Bajar al quedarse sin aguante" texto="Cuando el personaje se agota esprintando, la cinta baja a trotar con él. No sube sola: cuando se recupere, con el stick o L3. Hace falta el mod." on={c.rest} cambia={() => guarda({ ...c, rest: !c.rest })} />
           {num1("slopePart", "Qué parte de la cuesta", 0.05, "", "1 es la misma del juego, que son muy empinadas; 0,33, un tercio.", 2)}
           {num1("maxIncline", "Inclinación máxima", 1, "%", "Si la cinta pasa de aquí, se baja.", 0)}
           {num1("throttle", "Fuerza del acelerador", 0.1, "km/h/s", "Con el stick a fondo, lo que cambia la velocidad cada segundo. La cinta no va más deprisa de lo que da.")}

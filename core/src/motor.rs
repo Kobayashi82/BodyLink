@@ -49,6 +49,8 @@ const TILT_MIN: f64 = 2.0;
 const TILT_HOLD: i64 = 4000;
 /// Por debajo de estos km/h, el personaje está quieto, y la inclinación no se toca.
 const STILL: f64 = 0.5;
+/// Agotado el aguante, no se vuelve a esprintar hasta tener este tanto (de 0 a 1).
+const RESTED: f64 = 1.0 / 3.0;
 /// Para dejar de esprintar hay que bajar esto del umbral: en el borde, no parpadea.
 const HYST: f64 = 0.3;
 /// En la cuenta atrás, una vibración cada tanto.
@@ -69,6 +71,16 @@ pub enum Mode {
     Run,
 }
 
+/// Los pitidos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Beep {
+    HandsOn,
+    HandsOff,
+    /// Sin aguante: la cinta baja.
+    Tired,
+}
+
 /// Lo que sale en cada vuelta.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Output {
@@ -79,8 +91,7 @@ pub struct Output {
     pub rumble: u8,
     /// El tope de velocidad del personaje, en km/h, para el mod. `None`: sin tope, el juego manda.
     pub character: Option<f64>,
-    /// Pitar: `true`, agudo (manos libres); `false`, grave (otra vez con la cinta).
-    pub beep: Option<bool>,
+    pub beep: Option<Beep>,
     /// Algo que contar en la pantalla.
     pub note: Option<&'static str>,
 }
@@ -98,6 +109,8 @@ pub struct Motor {
     pub free: bool,
     /// Manos libres, pedido con su botón.
     pub hands: bool,
+    /// El personaje se ha quedado sin aguante: ni esprintar ni subir hasta que lo recupere.
+    pub tired: bool,
     /// Pedido desde la ventana o el icono: como pulsar su botón.
     #[serde(skip)]
     ask_hands: bool,
@@ -167,7 +180,7 @@ impl Default for Motor {
 impl Motor {
     pub fn new() -> Self {
         Self {
-            mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
+            mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
             prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, forward_since: None, button_since: None, busy_at: i64::MIN / 2, wait_release: false,
             cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
@@ -230,7 +243,7 @@ impl Motor {
             (self.hands, self.free, self.busy_at) = (false, false, i64::MIN / 2);
             self.stand();
             self.wait_release = true;
-            out.beep = Some(false);
+            out.beep = Some(Beep::HandsOff);
         }
     }
 
@@ -293,7 +306,7 @@ impl Motor {
                 self.leave_hands(&mut out);
             } else {
                 self.hands = true;
-                out.beep = Some(true);
+                out.beep = Some(Beep::HandsOn);
             }
         }
         if pause != 0 && pressed & pause != 0 {
@@ -406,6 +419,18 @@ impl Motor {
             return out;
         }
 
+        // Sin aguante, el personaje ya no esprinta: la cinta baja a trotar con él. Subir otra vez, solo quien anda.
+        let stamina = game.and_then(|g| g.stamina).filter(|_| c.rest);
+        let trot = (c.sprint_at - HYST - 0.1).max(MIN);
+        if self.tired {
+            self.tired = stamina.is_some_and(|s| s < RESTED);
+        } else if self.sprinting && stamina.is_some_and(|s| s <= 0.005) {
+            self.tired = true;
+            out.beep = Some(Beep::Tired);
+            self.target = self.target.min(trot);
+        }
+        let before = self.target;
+
         // Los botones de BodyLink no llegan al juego mientras se anda.
         out.pad.buttons &= !run;
         let stop_now = pressed & pause != 0;
@@ -445,6 +470,9 @@ impl Motor {
                 self.wait_release = true;
             }
         }
+        if self.tired && self.target > trot.max(before) {
+            self.target = trot.max(before);
+        }
         if c.buttons.dpad_speed {
             out.pad.buttons &= !(b::UP | b::DOWN);
         }
@@ -475,7 +503,8 @@ impl Motor {
         // Esprinta al pasar del umbral de verdad, y lo deja al bajar de él.
         let from = if self.sprinting { c.sprint_at - HYST } else { c.sprint_at };
         self.mode = if self.target >= from { Mode::Run } else { Mode::Walk };
-        let fast = self.real >= from;
+        // Agotado, se suelta ya, aunque la cinta aún vaya rápida: pulsado, no se recupera.
+        let fast = self.real >= from && !self.tired;
         self.sprint(&mut out, now, c, sprint, fast);
         out
     }
@@ -602,8 +631,8 @@ mod tests {
     fn pad(buttons: u32, ly: f64) -> Option<Pad> {
         Some(Pad { buttons, ly: axis(ly), ..Pad::default() })
     }
-    const COMBAT: Option<Game> = Some(Game { combat: true, dialog: false, mounted: false, speed: 0.0, height: 0.0, slope: 0.0, at: 0 });
-    const DIALOG: Option<Game> = Some(Game { combat: false, dialog: true, mounted: false, speed: 0.0, height: 0.0, slope: 0.0, at: 0 });
+    const COMBAT: Option<Game> = Some(Game { combat: true, dialog: false, mounted: false, speed: 0.0, height: 0.0, slope: 0.0, stamina: None, at: 0 });
+    const DIALOG: Option<Game> = Some(Game { combat: false, dialog: true, mounted: false, speed: 0.0, height: 0.0, slope: 0.0, stamina: None, at: 0 });
 
     /// El motor y la cinta simulada juntos, como en el programa. La simulada calla tras cada orden, como la de verdad.
     struct Rig {
@@ -839,6 +868,36 @@ mod tests {
         r.hold(50, b::ASSIST, 0.0);
         let (o, _) = r.hold(3000, 0, 1.0);
         assert!(r.orders.is_empty() && o.pad.ly == axis(1.0));
+    }
+
+    #[test]
+    fn out_of_stamina_the_belt_goes_down_to_a_trot() {
+        let mut r = Rig::at(5.9);
+        let left = |s: f64| Some(Game { stamina: Some(s), speed: 20.0, ..Game::default() });
+        r.game = left(0.1);
+        r.hold(3000, 0, 0.0);
+        assert!(r.m.sprinting && !r.m.tired, "mientras quede, sigue");
+        r.game = left(0.0);
+        let (o, _) = r.hold(10, 0, 0.0);
+        assert_eq!(o.beep, Some(Beep::Tired));
+        assert!(!r.m.sprinting && o.pad.buttons & b::L3 == 0, "se suelta ya, para que se recupere");
+        let (o, b) = r.hold(8000, 0, 0.0);
+        assert!((b.speed - 4.1).abs() < 0.11 && o.pad.ly == axis(1.0) && !r.stopped(), "trotando: {}", b.speed);
+        // Antes de recuperarse, ni el stick ni L3 la suben; bajar, sí.
+        r.hold(2000, 0, 1.0);
+        r.hold(50, b::L3, 0.0);
+        r.hold(3000, 0, 0.0);
+        assert!((r.m.target - 4.1).abs() < 0.11, "{}", r.m.target);
+        r.hold(120, 0, -1.0);
+        r.hold(3000, 0, 0.0);
+        assert!(r.m.target < 3.8);
+        // Recuperado, no sube sola; con L3, sí.
+        r.game = left(0.5);
+        let (_, b) = r.hold(8000, 0, 0.0);
+        assert!(!r.m.tired && b.speed < 3.8, "nunca sola");
+        r.hold(50, b::L3, 0.0);
+        let (_, b) = r.hold(9000, 0, 0.0);
+        assert!(b.speed == r.c.run && r.m.sprinting);
     }
 
     #[test]
