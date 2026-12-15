@@ -31,7 +31,8 @@ Proyecto separado de **K-Fitness**. Primer objetivo: **Kingdom Come: Deliverance
 ### Cámaras
 
 **Ya existen, en K-Fitness (15-12-2026).** La app de los móviles es K-Cámara (`camara/` del repo de K-Fitness) y las lleva
-K-Fitness: las busca en la red, las enciende y saca los puntos del cuerpo en el PC. Falta que los reparta por el enlace.
+K-Fitness: las busca en la red, las enciende y saca los puntos del cuerpo en el PC. Por el enlace ya manda si se anda en la
+cinta; falta que reparta los puntos.
 Lo medido cambia parte de lo que se pensaba:
 
 - Mandar la imagen al PC y calcular allí **no** es más lento: 115 ms frente a 122 calculando el móvil (POCO F2 Pro bloqueado,
@@ -134,7 +135,7 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 - **Manos libres** (el Asistente): el mando pasa tal cual y la cinta va al mínimo, para coger flores o andar por una casa.
   Otro toque, o el botón central, vuelve a la cinta con el personaje quieto. Pita agudo al entrar y grave al salir. Con la
   cinta parada por el botón central, el Asistente también vale: sale de la pausa a manos libres, sin arrancarla.
-- **Combate, diálogo y a caballo** (lo cuenta el mod): el mando pasa tal cual y la cinta va al mínimo. Segundo y medio
+- **Combate, diálogo, a caballo o en un vehículo** (lo cuenta el mod, o la memoria del juego): el mando pasa tal cual y la cinta va al mínimo. Segundo y medio
   después de acabar, vuelve el modo cinta. Si el combate empieza **corriendo**, se sigue corriendo, para poder huir, hasta
   que acabe o se toque el botón.
 - **La velocidad del personaje**: va con la de la cinta, escalada (decidido el 15-12-2026), para que el sprint de Henry no
@@ -315,7 +316,7 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
     temporizadores: se empieza con el aviso `OnGameplayStarted`. **Probado en el juego el 15-12-2026**: la posición sale al
     momento, cuatro veces por segundo. Falta ver cambiar combate, diálogo y a caballo.
 
-### Death Stranding 1 y 2 (buscado el 15-12-2026, sin probar)
+### Death Stranding 1 y 2 (hechos el 15-12-2026)
 
 - **Director's Cut** (`ds.exe`): el mod cooperativo `openstrand-mod/openstrand` (MIT, activo) tiene mapeado el juego para
   la compilación 13300582 de Steam: `mod/localplayer.h` y `mod/gamelayout.h`. El jugador sale del gestor en
@@ -446,14 +447,13 @@ Marchas del caballo según la cadencia:
 1. **Cinta** (comprobado, 14-12-2026): se lee por FTMS y se controla por FitShow.
 2. **Mando virtual y Probar**: enlace con K-Fitness, ViGEmBus + HidHide (reenviar el mando real y generar el eje Y desde
    la velocidad de la cinta) y la pantalla Probar con la cinta simulada. Se prueba sin cinta ni juego.
-3. **KCD2 andando**: andar y correr con la cinta; modo pausa manual. HidHide (instalado el 15-12-2026, falta reiniciar
-   y configurarlo) para que el juego solo vea el mando virtual.
-4. **Cámara lateral**: la app y la detección de pasos ya están en K-Fitness; falta recibirlas por el enlace → freno de
-   seguridad.
-5. **Mod de KCD2**: posición → cuesta de la cinta; estado del juego → modos automáticos. Primera versión instalada.
+3. **KCD2 andando** (hecho): andar y correr con la cinta; modo pausa manual; HidHide, para que el juego solo vea el mando
+   virtual.
+4. **Cámara lateral** (hecho): K-Fitness ve si se anda en la cinta y lo manda por el enlace; si no, el personaje se para.
+5. **Mod de KCD2** (hecho): posición → cuesta de la cinta; estado del juego → modos automáticos.
 6. **Combate**: Wiimote como espada (momento y fuerza) + móvil frontal (dirección) + Nunchuk (cámara y botones); medir latencia; MotionPlus o pulseras IMU si hace falta.
 7. **Bici como caballo**.
-8. **Perfiles por juego** → RDR2, Death Stranding (equilibrio, vibración, memoria, botellas).
+8. **Otros juegos**: RDR2 y los dos Death Stranding, hechos. De Death Stranding quedan las ideas del equilibrio, la vibración y las botellas.
 9. **Multicámara y calibración** (ChArUco, Pose2Sim) si hace falta 3D.
 
 ---

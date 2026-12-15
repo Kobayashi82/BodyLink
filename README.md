@@ -11,10 +11,11 @@ con una cinta de andar, una bici estática, cámaras y sensores.
 
 </div>
 
-> **En desarrollo.** Ya se puede andar: el stick arranca y acelera la cinta, y el personaje de Kingdom Come: Deliverance II
-> anda con ella. Falta la cuesta del terreno, las cámaras y la bici.
+> **En desarrollo.** Ya se puede andar: el stick arranca y acelera la cinta, el personaje anda con ella y la cinta se
+> inclina con las cuestas del juego. Va con Kingdom Come: Deliverance II, Red Dead Redemption 2 y los dos Death Stranding.
+> Faltan el combate con el cuerpo y la bici.
 
-Al andar en la cinta, el personaje anda; al pararse, se para. La cámara y los botones siguen en el mando, y el paisaje es el mundo del juego. El primer objetivo es **Kingdom Come: Deliverance II**.
+Al andar en la cinta, el personaje anda; al pararse, se para. La cámara y los botones siguen en el mando, y el paisaje es el mundo del juego. El primer juego fue **Kingdom Come: Deliverance II**.
 
 ## Qué hará
 
@@ -29,7 +30,7 @@ Al andar en la cinta, el personaje anda; al pararse, se para. La cámara y los b
 
 ## Cómo funcionará
 
-El programa lee los sensores y el mando real, y crea un mando virtual de Xbox que es el que ve el juego. No hacen falta mods, aunque con ellos podrá cambiar de modo solo.
+El programa lee los sensores y el mando real, y crea un mando virtual de Xbox que es el que ve el juego. Para saber dónde está el personaje y qué hace, en Kingdom Come y en Red Dead Redemption 2 usa un mod propio (`mods/`); en los Death Stranding lee la memoria del juego, sin cambiar nada, y solo con las versiones que conoce.
 
 ## Cómo se usa
 
@@ -48,18 +49,19 @@ Se compila con `npm run tauri build` (Rust y Node); el ejecutable queda en `bin`
 ## Seguridad
 
 - La llave de seguridad de la cinta, siempre puesta. La detección por cámara es una ayuda, no un freno.
-- La cinta, parada durante el combate.
+- En combate, la cinta va al mínimo.
 - Al principio, solo andar.
 
 ## Hoja de ruta
 
 - [x] Prueba de la cinta: leer la velocidad por Bluetooth y ver si acepta órdenes
 - [x] Mando virtual con el avance según la cinta, y el stick como acelerador
-- [ ] Kingdom Come: Deliverance II, andando, con la cuesta del terreno en la cinta
-- [ ] Cámara lateral para detectar el paso
-- [ ] Mod para cambiar de modo automáticamente
+- [x] Kingdom Come: Deliverance II, andando, con la cuesta del terreno en la cinta
+- [x] Cámara de la cinta (de K-Fitness): si dejas de andar, el personaje se para
+- [x] Mod para cambiar de modo automáticamente
+- [x] Red Dead Redemption 2
+- [x] Death Stranding y Death Stranding 2
 - [ ] Combate con el Wiimote y la cámara frontal
 - [ ] Bici como caballo
-- [ ] Perfiles para otros juegos
 
 El diseño completo está en [BodyLink.md](BodyLink.md).

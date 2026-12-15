@@ -11,10 +11,11 @@ with a treadmill, an exercise bike, cameras and sensors.
 
 </div>
 
-> **In development.** You can already walk: the stick starts and speeds up the treadmill, and the character in Kingdom Come:
-> Deliverance II walks with it. The terrain slope, the cameras and the bike are still to come.
+> **In development.** You can already walk: the stick starts and speeds up the treadmill, the character walks with it, and
+> the treadmill tilts with the slopes in the game. It works with Kingdom Come: Deliverance II, Red Dead Redemption 2 and both
+> Death Stranding games. Fighting with your body and the bike are still to come.
 
-When you walk on the treadmill, the character walks; when you stop, it stops. The camera and the buttons stay on the gamepad, and the scenery is the game world. The first target is **Kingdom Come: Deliverance II**.
+When you walk on the treadmill, the character walks; when you stop, it stops. The camera and the buttons stay on the gamepad, and the scenery is the game world. The first game was **Kingdom Come: Deliverance II**.
 
 ## What it will do
 
@@ -29,7 +30,7 @@ When you walk on the treadmill, the character walks; when you stop, it stops. Th
 
 ## How it will work
 
-The program reads the sensors and the real gamepad, and creates a virtual Xbox controller, which is the one the game sees. No mods are needed, although with them it will be able to switch modes by itself.
+The program reads the sensors and the real gamepad, and creates a virtual Xbox controller, which is the one the game sees. To know where the character is and what it is doing, it uses its own mod in Kingdom Come and Red Dead Redemption 2 (`mods/`); in the Death Stranding games it reads the game's memory, changing nothing, and only with the versions it knows.
 
 ## How to use it
 
@@ -49,18 +50,19 @@ Build with `npm run tauri build` (Rust and Node); the executable ends up in `bin
 ## Safety
 
 - Always wear the treadmill's safety key. Camera detection is a help, not a brake.
-- The treadmill stays stopped during combat.
+- During combat, the treadmill goes to its minimum speed.
 - At first, walking only.
 
 ## Roadmap
 
 - [x] Treadmill test: read the speed over Bluetooth and see if it accepts commands
 - [x] Virtual gamepad that moves forward with the treadmill, with the stick as its throttle
-- [ ] Kingdom Come: Deliverance II, walking, with the terrain slope on the treadmill
-- [ ] Side camera to detect steps
-- [ ] Mod to switch modes automatically
+- [x] Kingdom Come: Deliverance II, walking, with the terrain slope on the treadmill
+- [x] Treadmill camera (from K-Fitness): if you stop walking, the character stops
+- [x] Mod to switch modes automatically
+- [x] Red Dead Redemption 2
+- [x] Death Stranding and Death Stranding 2
 - [ ] Combat with the Wiimote and the front camera
 - [ ] Bike as a horse
-- [ ] Profiles for other games
 
 The full design is in [BodyLink.md](BodyLink.md) (in Spanish).

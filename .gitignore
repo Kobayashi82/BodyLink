@@ -7,3 +7,5 @@ app/gen/
 __pycache__/
 .venv/
 mods/rdr2/terceros/
+scripts/pruebas/*.pkl
+scripts/pruebas/*.bin
