@@ -130,13 +130,21 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
   useEffect(() => void invoke<Config>("config").then(setC), []);
   if (!c) return null;
   const guarda = (n: Config) => invoke<Config>("guarda_config", { config: n }).then((x) => (setC(x), setMsg("")), (x) => setMsg(String(x)));
+  const pon = (k: keyof Config, v: number) => {
+    const r = Math.round(v * 100) / 100;
+    if (k !== "run") return guarda({ ...c, [k]: r });
+    // Al cambiar el tope, andar y trotar se estiran con él, desde el mínimo de la cinta.
+    const tope = Math.min(Math.max(r, 2), c.maxSpeed), por = (tope - 0.8) / (c.run - 0.8);
+    const escala = (x: number) => Math.round((0.8 + (x - 0.8) * por) * 100) / 100;
+    return guarda({ ...c, run: tope, trotAt: escala(c.trotAt), sprintAt: escala(c.sprintAt) });
+  };
   const num1 = (k: keyof Config, nombre: string, de: number, unidad: string, texto: string, d = 1) => (
     <div className="ajuste" key={k}>
       <div><h3>{nombre}</h3><p className="soft">{texto}</p></div>
       <span className="paso">
-        <button onClick={() => guarda({ ...c, [k]: Math.round(((c[k] as number) - de) * 100) / 100 })}>−</button>
+        <button onClick={() => pon(k, (c[k] as number) - de)}>−</button>
         <b>{num(c[k] as number, d)} {unidad}</b>
-        <button onClick={() => guarda({ ...c, [k]: Math.round(((c[k] as number) + de) * 100) / 100 })}>+</button>
+        <button onClick={() => pon(k, (c[k] as number) + de)}>+</button>
       </span>
     </div>
   );
@@ -166,7 +174,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" }) {
         </div>
       ) : (
         <div className="ajustes">
-          {num1("run", "A tope", 0.1, "km/h", "A esta velocidad tuya el personaje esprinta a tope. Hasta aquí sube el stick, y a esta salta al pulsarlo.")}
+          {num1("run", "A tope", 0.1, "km/h", "A esta velocidad tuya el personaje esprinta a tope. Hasta aquí sube el stick, y a esta salta al pulsarlo. Al cambiarla, trotar y esprintar se ajustan en proporción.")}
           {num1("sprintAt", "Esprintar desde", 0.1, "km/h", "Desde aquí, el personaje esprinta (y gasta aguante).")}
           {num1("maxSpeed", "Velocidad máxima", 0.1, "km/h", "Nunca más rápido, tampoco con los botones de la cinta. Si va más rápida, se baja.")}
           <div className="ajuste">
