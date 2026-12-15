@@ -38,8 +38,9 @@ const START: f64 = 0.8;
 const START_HOLD: i64 = 800;
 /// Andando, el stick atrás mantenido este rato (ms) baja la cinta al mínimo de una vez.
 const BACK_HOLD: i64 = 1000;
-/// Por debajo de esto (km/h) la cámara no ve los pasos, que son muy cortos: lo que diga no cuenta (visto en la cinta).
-const CAMERA_FROM: f64 = 2.0;
+/// Por debajo de esto (km/h) lo que diga la cámara no cuenta: al mínimo de la cinta los pasos son muy cortos, y K-Fitness
+/// no siempre los ve (medido: a 0,8, el 70 % del tiempo; desde 1, siempre).
+const CAMERA_FROM: f64 = 1.0;
 /// Lo más despacio que va la cinta.
 pub const MIN: f64 = 0.8;
 /// Mantener el botón de parar este tiempo para la cinta del todo.
@@ -966,6 +967,8 @@ mod tests {
         r.hold(1500, 0, 1.0);
         assert!(!r.m.standing, "aunque la cámara siga sin verle, el stick manda");
         let mut r = Rig::at(1.5);
+        r.hold(1200, 0, -1.0);
+        r.hold(100, 0, 0.0);
         r.m.seen = Some(false);
         r.hold(3000, 0, 0.0);
         assert!(!r.m.standing, "despacio, la cámara no cuenta: los pasos cortos no los ve");

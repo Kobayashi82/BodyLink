@@ -6,7 +6,9 @@
 mod bandeja;
 mod enlace;
 mod hidhide;
+mod ds;
 mod juego;
+mod memoria;
 mod mandos;
 mod panel;
 mod proceso;

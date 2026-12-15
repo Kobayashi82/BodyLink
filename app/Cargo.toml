@@ -19,4 +19,4 @@ tokio = { version = "1", features = ["io-util", "macros", "net", "rt", "sync", "
 # La vibración que manda el juego.
 vigem-client = { version = "0.1", features = ["unstable_xtarget_notification"] }
 hidapi = { version = "2", default-features = false, features = ["windows-native"] }
-windows = { version = "0.61", features = ["Win32_UI_Input_XboxController", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_UI_WindowsAndMessaging", "Win32_Foundation"] }
+windows = { version = "0.61", features = ["Win32_UI_Input_XboxController", "Win32_System_Diagnostics_Debug", "Win32_System_Diagnostics_ToolHelp", "Win32_UI_WindowsAndMessaging", "Win32_Foundation", "Win32_System_Threading"] }

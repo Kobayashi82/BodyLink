@@ -2,6 +2,7 @@
 //! - Kingdom Come: Deliverance II (`mods/kcd2`) escribe en su registro (kcd.log) y lee un archivo de Lua en su carpeta, diez
 //!   veces por segundo. Es la única entrada que tiene un mod.
 //! - Red Dead Redemption 2 (`mods/rdr2`) habla por UDP en 127.0.0.1:7113, con las mismas líneas.
+//! - Death Stranding no tiene mod: se lee su memoria (`ds.rs`) y se hacen las mismas líneas. Ahí no hay tope que poner.
 
 use std::{
     fs::File,
@@ -36,12 +37,17 @@ pub struct Juego(Arc<Mutex<Estado>>);
 
 /// El registro del juego, en la biblioteca de Steam en que esté instalado.
 fn busca() -> Option<PathBuf> {
+    en_steam(LOG)
+}
+
+/// Algo dentro de `steamapps` de la biblioteca de Steam que lo tenga.
+fn en_steam(dentro: &str) -> Option<PathBuf> {
     // La carpeta de Steam, del registro de Windows.
     let r = Command::new("reg").args(["query", r"HKCU\Software\Valve\Steam", "/v", "SteamPath"]).creation_flags(0x0800_0000).output().ok()?;
     let t = String::from_utf8_lossy(&r.stdout).to_string();
     let steam = PathBuf::from(t.split("REG_SZ").nth(1)?.trim());
     let vdf = std::fs::read_to_string(steam.join(r"steamapps\libraryfolders.vdf")).ok()?;
-    vdf.lines().filter_map(|l| l.trim().strip_prefix("\"path\"")).map(|p| PathBuf::from(p.trim().trim_matches('"').replace(r"\\", r"\")).join(LOG)).find(|p| p.exists())
+    vdf.lines().filter_map(|l| l.trim().strip_prefix("\"path\"")).map(|p| PathBuf::from(p.trim().trim_matches('"').replace(r"\\", r"\")).join(dentro)).find(|p| p.exists())
 }
 
 impl Juego {
@@ -51,6 +57,8 @@ impl Juego {
         std::thread::spawn(move || otro.hilo());
         let otro = j.clone();
         std::thread::spawn(move || otro.red());
+        let otro = j.clone();
+        std::thread::spawn(move || otro.ds());
         j
     }
 
@@ -62,6 +70,54 @@ impl Juego {
     /// El tope de velocidad del personaje (km/h), o `None` para dejarle como es.
     pub fn pon_tope(&self, kmh: Option<f64>) {
         self.0.lock().unwrap().tope = kmh;
+    }
+
+    /// Death Stranding: cuatro veces por segundo, de su memoria. Solo con la compilación para la que se conocen las
+    /// direcciones; lo que pasa queda en `%APPDATA%\com.kobayashi82.bodylink\ds.log`.
+    fn ds(&self) {
+        let manifiesto = format!(r"steamapps\appmanifest_{}.acf", crate::ds::APP);
+        let mut log: Option<std::fs::File>;
+        let apunta = |log: &mut Option<std::fs::File>, s: &str| {
+            use std::io::Write;
+            if let Some(l) = log.as_mut() {
+                let _ = writeln!(l, "{s}");
+            }
+        };
+        loop {
+            std::thread::sleep(Duration::from_secs(2));
+            let Some(p) = crate::memoria::Proceso::abre(crate::ds::EXE) else { continue };
+            log = std::env::var_os("APPDATA").and_then(|a| std::fs::File::create(PathBuf::from(a).join(r"com.kobayashi82.bodylink\ds.log")).ok());
+            let build = en_steam(&manifiesto).and_then(|m| std::fs::read_to_string(m).ok()).and_then(|t| {
+                t.lines().find_map(|l| l.trim().strip_prefix("\"buildid\"").map(|v| v.trim().trim_matches('"').to_string()))
+            });
+            apunta(&mut log, &format!("Death Stranding abierto (pid {}, compilación {build:?})", p.pid));
+            if build.as_deref() != Some(crate::ds::BUILD) {
+                apunta(&mut log, &format!("no es la {}: no se lee", crate::ds::BUILD));
+                while crate::memoria::Proceso::abre(crate::ds::EXE).is_some_and(|o| o.pid == p.pid) {
+                    std::thread::sleep(Duration::from_secs(5));
+                }
+                continue;
+            }
+            let (mut lector, desde) = (Reader::default(), std::time::Instant::now());
+            let mut fallos = 0;
+            while fallos < 40 {
+                std::thread::sleep(Duration::from_millis(250));
+                let Some(s) = crate::ds::lee(&p) else {
+                    // En el menú o cargando no hay jugador; cerrado, ya no se lee nada.
+                    fallos += p.lee::<u8>(p.base).is_none() as i32 * 10;
+                    continue;
+                };
+                fallos = 0;
+                let [x, y, z] = s.pos;
+                let h = s.rumbo.map_or(String::new(), |h| format!(" h={h:.0}"));
+                let linea = format!("[BodyLink] pos {x:.2} {y:.2} {z:.2} c=0 d=0 m={}{h} t={:.3}", s.vehiculo as u8, desde.elapsed().as_secs_f64());
+                if let Some(g) = lector.line(&linea, ahora()) {
+                    self.0.lock().unwrap().ultimo = Some(g);
+                    apunta(&mut log, &format!("{linea} v={:.1}", g.speed));
+                }
+            }
+            apunta(&mut log, "cerrado");
+        }
     }
 
     /// El de Red Dead Redemption 2: una línea cada cuarto de segundo, y se le contesta con el tope. Si cambia, al momento.
