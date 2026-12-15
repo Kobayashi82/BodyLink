@@ -38,6 +38,8 @@ const START: f64 = 0.8;
 const START_HOLD: i64 = 800;
 /// Andando, el stick atrás mantenido este rato (ms) baja la cinta al mínimo de una vez.
 const BACK_HOLD: i64 = 1000;
+/// Por debajo de esto (km/h) la cámara no ve los pasos, que son muy cortos: lo que diga no cuenta (visto en la cinta).
+const CAMERA_FROM: f64 = 2.0;
 /// Lo más despacio que va la cinta.
 pub const MIN: f64 = 0.8;
 /// Mantener el botón de parar este tiempo para la cinta del todo.
@@ -442,13 +444,18 @@ impl Motor {
         // La cámara deja de verte andar (quieto en los laterales, o te has bajado): como un toque del botón central. Solo al
         // cambiar: si luego se empuja el stick, manda el stick.
         let seen = self.seen.filter(|_| c.camera);
-        if seen == Some(false) && self.seen_was != Some(false) && !self.standing && !self.free {
+        if self.real < CAMERA_FROM {
+            // Despacio no se fía: y al acelerar, tiene que haberle visto andar antes de contar que se ha parado.
+            self.seen_was = Some(false);
+        } else if seen == Some(false) && self.seen_was == Some(true) && !self.standing && !self.free {
             self.fleeing = false;
             self.stand();
             self.wait_release = true;
             out.rumble = out.rumble.max(1);
         }
-        self.seen_was = seen;
+        if self.real >= CAMERA_FROM {
+            self.seen_was = seen;
+        }
         if seen == Some(false) && self.standing {
             out.note = Some("La cámara no te ve andar en la cinta: el personaje espera.");
         }
@@ -958,6 +965,18 @@ mod tests {
         r.hold(100, 0, 1.0);
         r.hold(1500, 0, 1.0);
         assert!(!r.m.standing, "aunque la cámara siga sin verle, el stick manda");
+        let mut r = Rig::at(1.5);
+        r.m.seen = Some(false);
+        r.hold(3000, 0, 0.0);
+        assert!(!r.m.standing, "despacio, la cámara no cuenta: los pasos cortos no los ve");
+        r.hold(4000, 0, 1.0);
+        r.hold(2000, 0, 0.0);
+        assert!(!r.m.standing && r.m.real > 2.5, "y al acelerar sin que aún le vea, tampoco");
+        r.m.seen = Some(true);
+        r.hold(500, 0, 0.0);
+        r.m.seen = Some(false);
+        r.hold(500, 0, 0.0);
+        assert!(r.m.standing, "visto andar y luego no: ahora sí");
         let mut r = Rig::at(4.0);
         r.c.camera = false;
         r.m.seen = Some(false);

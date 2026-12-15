@@ -176,7 +176,8 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 - Las cámaras: K-Fitness manda por el enlace si alguien anda en la cinta (`steps`, desde el 15-12-2026). Decisión del
   usuario: la velocidad y la marcha las pone la cinta; la cámara solo dice si anda en ella o está quieto en los laterales o
   fuera. Si deja de verle andar, el personaje se para y la cinta va al mínimo, como un toque del botón central; luego manda
-  el stick (ajuste «Usar la cámara de la cinta», encendido). Tarda unos 2,5 s. Falta repartir los puntos (`pose`), con el
+  el stick (ajuste «Usar la cámara de la cinta», encendido). Tarda unos 2,5 s, y solo cuenta por encima de 2 km/h y
+  después de haberle visto andar: más despacio no ve los pasos (visto en la cinta, paraba al personaje al bajar). Falta repartir los puntos (`pose`), con el
   nombre, el sitio y la vista de cada cámara.
 
 ### Modos
