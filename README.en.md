@@ -41,6 +41,9 @@ gamepad: hide it in HidHide's own program and allow `BodyLink.exe`. The **Estado
 The left stick is the throttle: hold it forward to start the treadmill; then forward speeds it up, and back slows it down
 until it stops.
 
+Closing the window leaves BodyLink running in the system tray. To quit, right-click its icon and choose **Salir** (quit): it
+stops the treadmill first.
+
 Build with `npm run tauri build` (Rust and Node); the executable ends up in `bin`.
 
 ## Safety

@@ -68,7 +68,14 @@ fn lee(handle: &AppHandle, linea: &str) {
             }
         }
         Some("error") => e.error = v["error"].as_str().map(str::to_string),
-        Some("ok") => e.error = None,
+        Some("ok") => {
+            // La respuesta a `status`, que se pregunta cada poco: si K-Fitness lleva ahora una sesión guiada. No dice nada de
+            // las órdenes, así que el último error se queda.
+            match v["result"]["guided"].as_bool() {
+                Some(g) => e.guiada = g,
+                None => e.error = None,
+            }
+        }
         // Lo que no se conoce, se ignora: así K-Fitness puede ampliar el enlace.
         _ => {}
     }
@@ -84,6 +91,7 @@ pub async fn vigila(handle: AppHandle, mut ordenes: UnboundedReceiver<Order>) {
             // K-Fitness apunta aparte lo andado jugando: se le dice al conectar y cuando cambia.
             let mut jugando = false;
             let mut mira = tokio::time::interval(Duration::from_secs(1));
+            let mut vueltas = 0u32;
             loop {
                 tokio::select! {
                     l = lineas.next_line() => match l {
@@ -91,6 +99,10 @@ pub async fn vigila(handle: AppHandle, mut ordenes: UnboundedReceiver<Order>) {
                         _ => break,
                     },
                     _ = mira.tick() => {
+                        vueltas += 1;
+                        if vueltas % 5 == 0 && w.write_all(b"{\"cmd\":\"status\"}\n").await.is_err() {
+                            break;
+                        }
                         let j = handle.state::<App>().juego.jugando();
                         if j != jugando {
                             jugando = j;

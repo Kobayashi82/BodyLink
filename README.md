@@ -41,6 +41,8 @@ oculta el mando en su programa y se da permiso a `BodyLink.exe`. La pestaña **E
 El stick izquierdo es el acelerador: adelante, mantenido, arranca la cinta; después sube la velocidad, y atrás la baja
 hasta pararla.
 
+Al cerrar la ventana, BodyLink sigue junto al reloj. Para cerrarlo, clic derecho en su icono y **Salir**: antes para la cinta.
+
 Se compila con `npm run tauri build` (Rust y Node); el ejecutable queda en `bin`.
 
 ## Seguridad

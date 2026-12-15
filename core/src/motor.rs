@@ -98,6 +98,9 @@ pub struct Motor {
     pub free: bool,
     /// Manos libres, pedido con su botón.
     pub hands: bool,
+    /// Pedido desde la ventana o el icono: como pulsar su botón.
+    #[serde(skip)]
+    ask_hands: bool,
     /// El combate empezó corriendo: se sigue con la cinta hasta que acabe o se pulse parar.
     pub fleeing: bool,
     /// El juego está esprintando.
@@ -164,7 +167,7 @@ impl Default for Motor {
 impl Motor {
     pub fn new() -> Self {
         Self {
-            mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, fleeing: false, sprinting: false, real: 0.0,
+            mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
             prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, forward_since: None, button_since: None, busy_at: i64::MIN / 2, wait_release: false,
             cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
@@ -173,6 +176,11 @@ impl Motor {
     /// El botón de pausa de la ventana.
     pub fn set_paused(&mut self, on: bool) {
         self.paused = on;
+    }
+
+    /// Manos libres o volver, como con su botón.
+    pub fn ask_hands(&mut self) {
+        self.ask_hands = true;
     }
 
     fn order(&mut self, out: &mut Output, now: i64, o: Order) {
@@ -279,7 +287,8 @@ impl Motor {
         // Estos botones no llegan al juego: son de BodyLink.
         let ours = pause | hands;
         out.pad.buttons &= !ours;
-        if hands != 0 && pressed & hands != 0 && !self.paused {
+        let asked = std::mem::take(&mut self.ask_hands);
+        if (asked || hands != 0 && pressed & hands != 0) && !self.paused {
             if self.hands {
                 self.leave_hands(&mut out);
             } else {
@@ -810,6 +819,13 @@ mod tests {
         assert!(r.m.standing);
         r.hold(50, 0, 0.0);
         assert!(r.hold(50, 0, 1.0).0.pad.ly > 0, "y empujando, anda con la cinta");
+        // Desde el icono, lo mismo.
+        r.m.ask_hands();
+        r.hold(50, 0, 0.0);
+        assert!(r.m.hands && r.m.free);
+        r.m.ask_hands();
+        r.hold(50, 0, 0.0);
+        assert!(!r.m.hands);
         // El botón de parar también devuelve a la cinta.
         r.hold(50, b::ASSIST, 0.0);
         r.hold(50, 0, 0.0);

@@ -3,6 +3,7 @@
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod bandeja;
 mod enlace;
 mod hidhide;
 mod juego;
@@ -15,7 +16,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bodylink_core::{Belt, Order, config::Config, game::Game, motor::Motor, pad::Pad, sim::Sim};
+use bodylink_core::{Belt, Order, Phase, config::Config, game::Game, motor::Motor, pad::Pad, sim::Sim};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 use tokio::sync::mpsc::UnboundedSender;
@@ -75,6 +76,7 @@ fn bucle(handle: AppHandle) {
     let app = handle.state::<App>();
     let mut virt = mandos::Virtual::conecta();
     let stadia = stadia::Stadia::arranca();
+    let mut cara = bandeja::Cara::Parado;
     let mut vibra_hasta = 0;
     // Las que faltan por empezar, y desde cuándo puede la siguiente.
     let (mut faltan, mut siguiente) = (0u8, 0i64);
@@ -102,6 +104,15 @@ fn bucle(handle: AppHandle) {
         let game = app.juego.ultimo();
         let out = app.motor.lock().unwrap().step(now, real.map(|r| r.1), belt, game, &c);
         app.juego.pon_tope(out.character);
+        let ahora_cara = match belt.map(|b| b.phase) {
+            _ if app.motor.lock().unwrap().hands => bandeja::Cara::ManosLibres,
+            Some(Phase::Running | Phase::Countdown | Phase::Stopping) => bandeja::Cara::Andando,
+            _ => bandeja::Cara::Parado,
+        };
+        if ahora_cara != cara {
+            cara = ahora_cara;
+            bandeja::pon(&handle, cara);
+        }
         let error = match virt.as_mut() {
             Ok(v) => v.manda(&out.pad).err(),
             Err(e) => Some(e.clone()),
@@ -210,11 +221,15 @@ fn boton_sim(app: tauri::State<App>, cual: String) {
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
+            bandeja::muestra(app);
         }))
+        // Cerrar la ventana la esconde: el juego se quedaría sin mando y la cinta, sin control.
+        .on_window_event(|w, e| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                api.prevent_close();
+                let _ = w.hide();
+            }
+        })
         .setup(|app| {
             let ruta = app.path().app_config_dir()?.join("config.json");
             let config = std::fs::read_to_string(&ruta).ok().and_then(|t| serde_json::from_str::<Config>(&t).ok()).unwrap_or_default().fixed();
@@ -224,6 +239,7 @@ fn main() {
                 sim: Mutex::new(None), ordenes: tx, juego: juego::Juego::arranca(),
             });
             tauri::async_runtime::spawn(enlace::vigila(app.handle().clone(), rx));
+            bandeja::crea(app)?;
             let h = app.handle().clone();
             std::thread::spawn(move || bucle(h));
             Ok(())

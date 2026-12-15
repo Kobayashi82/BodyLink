@@ -78,7 +78,9 @@ Proyecto separado de **K-Fitness**. Primer objetivo: **Kingdom Come: Deliverance
 
 ### El programa
 
-Rust con Tauri, como K-Fitness: una ventana y un icono en la bandeja. Por dentro, cinco piezas:
+Rust con Tauri, como K-Fitness: una ventana y un icono en la bandeja. Cerrar la ventana la esconde; se sale desde el
+icono, que antes para la cinta. Su punto de color dice si está parada (gris), en marcha (verde) o en manos libres
+(naranja). Por dentro, cinco piezas:
 
 1. **Enlace con K-Fitness**: recibe la cinta y le manda las órdenes; si se corta, se vuelve a conectar solo.
 2. **Mando real**: lo lee BodyLink; HidHide se lo oculta al juego.
