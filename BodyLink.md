@@ -28,7 +28,19 @@ Proyecto separado de **K-Fitness**. Primer objetivo: **Kingdom Come: Deliverance
   - **Sensores de pulso de los agarres**: no valen como mando. Dan un solo número para las dos manos, sin distinguir izquierda y derecha.
 - **Sin marcha atrás** (ninguna cinta doméstica la tiene).
 
-### Cámaras: móviles Redmi 9
+### Cámaras
+
+**Ya existen, en K-Fitness (15-12-2026).** La app de los móviles es K-Cámara (`camara/` del repo de K-Fitness) y las lleva
+K-Fitness: las busca en la red, las enciende y saca los puntos del cuerpo en el PC. Falta que los reparta por el enlace.
+Lo medido cambia parte de lo que se pensaba:
+
+- Mandar la imagen al PC y calcular allí **no** es más lento: 115 ms frente a 122 calculando el móvil (POCO F2 Pro bloqueado,
+  30 por segundo, por wifi), y valen móviles flojos.
+- Lo más rápido, para jugar: el móvil calculando, a 60 por segundo y con la pantalla encendida, **50 ms** hasta el PC (POCO).
+  K-Cámara ya sabe mandar solo los puntos por UDP a quien se los pida (`"fps":60`).
+- Casi todo el retraso es la propia cámara; calcular son 10-15 ms y la wifi, 2.
+
+Lo que se pensó antes de medir:
 
 - **No** mandar vídeo al PC (DroidCam, Iriun, IP Webcam): la compresión y la red suman 100–250 ms.
 - **Sí**: app Android propia que haga la detección de pose en el móvil y mande solo los puntos por **UDP**:
@@ -151,7 +163,7 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 
 ### Conexión con K-Fitness
 
-- **K-Fitness tiene la única conexión** con la cinta (y, cuando los haya, con el ESP32 de la bici y las cámaras). BodyLink
+- **K-Fitness tiene la única conexión** con la cinta y con las cámaras (y, cuando lo haya, con el ESP32 de la bici). BodyLink
   no se conecta a la cinta por Bluetooth: habla con K-Fitness.
 - Enlace local en `127.0.0.1:7111`, una línea de JSON por mensaje. K-Fitness manda `hello` y los datos de la cinta (fase,
   velocidad, inclinación, metros, segundos, unas dos veces por segundo). BodyLink pide `start`, `set` (velocidad o inclinación) y
@@ -159,7 +171,8 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
   los pone BodyLink**: K-Fitness solo recorta a lo que da la cinta.
 - Protocolo completo: `docs/enlace.md` del repo de K-Fitness. BodyLink avisa de cuándo se está jugando (`playing`): lo
   andado cuenta en K-Fitness en el plan, las calorías y el historial, y en la ruta solo si se marca en sus Ajustes → Cinta.
-- Las cámaras: la app de los móviles manda los puntos a K-Fitness, que los reparte por el mismo enlace (`pose`, `steps`).
+- Las cámaras: K-Fitness ya saca los puntos y sabe si se está andando en la cinta; falta repartirlos por el enlace (`pose`,
+  `steps`), con el nombre, el sitio y la vista de cada cámara.
 
 ### Modos
 
@@ -395,7 +408,8 @@ Marchas del caballo según la cadencia:
    la velocidad de la cinta) y la pantalla Probar con la cinta simulada. Se prueba sin cinta ni juego.
 3. **KCD2 andando**: andar y correr con la cinta; modo pausa manual. HidHide (instalado el 15-12-2026, falta reiniciar
    y configurarlo) para que el juego solo vea el mando virtual.
-4. **Cámara lateral**: app Android (pose en el móvil + UDP) → detección de paso + freno de seguridad.
+4. **Cámara lateral**: la app y la detección de pasos ya están en K-Fitness; falta recibirlas por el enlace → freno de
+   seguridad.
 5. **Mod de KCD2**: posición → cuesta de la cinta; estado del juego → modos automáticos. Primera versión instalada.
 6. **Combate**: Wiimote como espada (momento y fuerza) + móvil frontal (dirección) + Nunchuk (cámara y botones); medir latencia; MotionPlus o pulseras IMU si hace falta.
 7. **Bici como caballo**.
