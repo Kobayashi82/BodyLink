@@ -322,6 +322,13 @@ Plan: empezar con 1 móvil para piernas y 1 para brazos. Añadir un segundo móv
   `imagen+0x7bc7568` (lista en +0x40, cuenta en +0x38, el de número 0), y de él su entidad, con la posición. También
   vehículos, escenas, MULEs (fase de alerta de su campamento) y BTs. Se puede leer desde fuera con `ReadProcessMemory`, sin
   meter nada en el juego. Si una actualización cambia la compilación, hay que rehacer las direcciones.
+- **Hecho (2026-12-15), como los otros dos, pero sin mod:** BodyLink lee de la memoria del juego dónde está Sam, hacia dónde
+  mira y si va en un vehículo (`app/src/ds.rs`, solo con la compilación 13300582; registro en
+  `%APPDATA%\com.kobayashi82.bodylink\ds.log`). Con eso, la cuesta y su velocidad. No hay forma segura de frenarle, pero su
+  stick es progresivo (medido con la cinta simulada): por debajo de 0,25 se para, desde 0,3 anda a 6 km/h y sube hasta 13 a
+  fondo; L3 (una pulsación) esprinta a 22,7. BodyLink inclina el stick según la cinta (de 0,3 al mínimo a fondo al
+  trotar) y lo corrige mirando a cuánto va Sam. Sin marcha intermedia: trotando sigue a 13. Sin leer aún: aguante, carga,
+  escenas y combate.
 - **On the Beach** (`DS2.exe`): sin Denuvo y con cargador de ASI. Código publicado en `gutzufuss1477/DS2-Mods` (versión
   1.10.89.0), pero la posición de Sam no aparece ahí. Hay tablas de Cheat Engine con coordenadas y velocidad en FearLess.
   El mod 84 de Nexus pone la velocidad de andar de 1 a 100, así que el juego admite velocidades intermedias.

@@ -74,6 +74,10 @@ pub struct Config {
     /// Las marchas del personaje del juego abierto: no se guarda, la pone `for_game`.
     #[serde(skip)]
     pub gears: [f64; 4],
+    /// El juego abierto anda más o menos rápido según lo que se incline el stick (Death Stranding): desde `stick_walk` al
+    /// mínimo de la cinta hasta a fondo al trotar. Si no, solo dos marchas: `stick_walk` o a fondo.
+    #[serde(skip)]
+    pub analog: bool,
 }
 
 /// Qué botón del mando real hace cada cosa, y qué botón del virtual es esprintar en el juego.
@@ -97,7 +101,7 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 6.0, max_speed: 8.0, max_incline: 15.0, slope: true, rest: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, camera: true, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), buttons: Buttons::default(), gears: KCD2 }
+        Self { run: 6.0, max_speed: 8.0, max_incline: 15.0, slope: true, rest: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, camera: true, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), buttons: Buttons::default(), gears: KCD2, analog: false }
     }
 }
 
@@ -114,10 +118,16 @@ const KCD2: [f64; 4] = [2.0, 6.6, 12.0, 22.0];
 /// mantenido corre (14,5) y pulsándolo seguido esprinta (24,4).
 const RDR2: [f64; 4] = [2.0, 7.4, 14.5, 24.4];
 
+/// Death Stranding, medido con la cinta simulada (2026-12-15): con el stick por debajo de 0,25 Sam se para; desde 0,3 anda
+/// a 6 km/h y sube poco a poco hasta 13 a fondo. Más rápido solo esprintando (L3, una pulsación): 22,7. No hay marcha
+/// intermedia, así que trotando sigue a 13.
+const DS: [f64; 4] = [6.0, 13.0, 13.0, 22.7];
+
 /// Las de cada juego; para los demás, las de Kingdom Come.
 pub fn gears(game: &str) -> [f64; 4] {
     match game {
         "rdr2" => RDR2,
+        "ds" | "ds2" => DS,
         _ => KCD2,
     }
 }
@@ -140,6 +150,9 @@ impl Config {
     /// Cuánto se inclina el stick para que el personaje acompañe a la cinta a estos km/h. `trotting`: ya iba trotando, y en el
     /// borde no cambia de marcha a cada momento.
     pub fn stick(&self, speed: f64, trotting: bool) -> f64 {
+        if self.analog {
+            return self.stick_walk + (1.0 - self.stick_walk) * ((speed - 0.8) / (self.trot_at - 0.8)).clamp(0.0, 1.0);
+        }
         if speed >= self.trot_at - if trotting { 0.3 } else { 0.0 } { 1.0 } else { self.stick_walk }
     }
 
@@ -152,9 +165,11 @@ impl Config {
         if game == "rdr2" {
             return Tuning { trot_at: self.trot_at, sprint_at: self.sprint_at, stick_walk: 1.0, sprint: "A".into(), sprint_style: "tap".into() };
         }
-        // De estos dos, solo lo que dicen sus controles: está sin medir.
+        // Death Stranding, medido: el stick progresivo desde 0,3, y L3 una pulsación para esprintar. El 2, sin medir.
+        if game == "ds" || game == "ds2" {
+            return Tuning { trot_at: self.trot_at, sprint_at: self.sprint_at, stick_walk: 0.3, sprint: "L3".into(), sprint_style: "toggle".into() };
+        }
         let (sprint, style) = match game {
-            "ds" | "ds2" => ("L3", "toggle"),
             _ => (self.buttons.sprint.as_str(), self.buttons.sprint_style.as_str()),
         };
         Tuning { trot_at: self.trot_at, sprint_at: self.sprint_at, stick_walk: self.stick_walk, sprint: sprint.into(), sprint_style: style.into() }
@@ -167,7 +182,7 @@ impl Config {
             let t = self.tuning(g);
             (c.trot_at, c.sprint_at, c.stick_walk) = (t.trot_at, t.sprint_at, t.stick_walk);
             (c.buttons.sprint, c.buttons.sprint_style) = (t.sprint, t.sprint_style);
-            c.gears = gears(g);
+            (c.gears, c.analog) = (gears(g), matches!(g, "ds" | "ds2"));
         }
         c
     }

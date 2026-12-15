@@ -28,6 +28,8 @@ const STALE: i64 = 4000;
 const PULSE: i64 = 120;
 /// Con `tap`, cada cuánto se pulsa (ms).
 const TAP_EVERY: i64 = 240;
+/// Con un stick progresivo, cuánto se corrige por cada km/h de más o de menos y segundo.
+const STICK_FIX: f64 = 0.02;
 /// Hasta aquí, el stick está suelto: la palma apoyada no cambia la velocidad.
 const DEAD: f64 = 0.25;
 /// Un empujón así de fuerte ya es un toque: cambia un escalón al momento. Mantenido, después de `RAMP`, sigue cambiando.
@@ -188,6 +190,9 @@ pub struct Motor {
     tilt: Option<(f64, i64)>,
     #[serde(skip)]
     trotting: bool,
+    /// Con un stick progresivo, lo que se le suma para que el personaje vaya a lo que toca: aprendido de su velocidad.
+    #[serde(skip)]
+    stick_fix: f64,
     /// Desde cuándo se empuja el stick, y hacia dónde: el primer empujón es un escalón entero.
     #[serde(skip)]
     push: Option<(i64, bool)>,
@@ -210,7 +215,7 @@ impl Motor {
         Self {
             mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, locked: false, jumped: false, recovered: (0.0, 0), ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
             prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, trot_held: false, forward_since: None, button_since: None, back_since: None, seen: None, seen_was: None, busy_at: i64::MIN / 2, wait_release: false,
-            cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, push: None, last_step: 0, next_tick: None, stopped_stale: false,
+            cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, stick_fix: 0.0, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
     }
 
@@ -568,7 +573,14 @@ impl Motor {
             return out;
         }
         // El stick, según la velocidad de la cinta, no la pedida. Al pararse, el personaje frena con ella.
-        let stick = c.stick(self.real, self.trotting);
+        let mut stick = c.stick(self.real, self.trotting);
+        if c.analog {
+            // No hay tope que ponerle: se mira a cuánto va y se inclina más o menos (despacio, y solo andando).
+            if let Some(g) = game.filter(|g| g.speed > 1.0 && !self.sprinting && stick < 1.0) {
+                self.stick_fix = (self.stick_fix + STICK_FIX * (c.character(self.real) - g.speed) * dt).clamp(-0.3, 0.3);
+            }
+            stick = (stick + self.stick_fix).clamp(c.stick_walk, 1.0);
+        }
         self.trotting = stick > c.stick_walk;
         out.pad.ly = axis(stick);
         out.character = Some(c.character(self.real));
@@ -985,6 +997,21 @@ mod tests {
         r.m.seen = Some(false);
         r.hold(2000, 0, 0.0);
         assert!(!r.m.standing, "sin el ajuste, la cámara no cuenta");
+    }
+
+    #[test]
+    fn a_progressive_stick_follows_the_belt_and_corrects_itself() {
+        let mut c = Config::default().for_game(Some("ds"));
+        c.trot_at = 3.0;
+        assert!(c.analog && c.stick_walk == 0.3);
+        assert_eq!((c.stick(0.8, false), (c.stick(1.9, false) * 100.0).round(), c.stick(3.0, false), c.stick(5.0, false)), (0.3, 65.0, 1.0, 1.0));
+        let mut r = Rig::at(1.9);
+        r.c = c;
+        // Va más despacio de lo que toca (una cuesta): se inclina más.
+        r.game = Some(Game { speed: 6.0, ..Game::default() });
+        let (before, _) = r.hold(10, 0, 0.0);
+        let (after, _) = r.hold(5000, 0, 0.0);
+        assert!(after.pad.ly > before.pad.ly, "{} {}", before.pad.ly, after.pad.ly);
     }
 
     #[test]
