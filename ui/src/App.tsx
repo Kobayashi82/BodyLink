@@ -15,7 +15,7 @@ export default function App() {
       <header>
         <strong>BodyLink</strong>
         <nav>{VISTAS.map(([v, t]) => <button key={v} aria-current={v === vista ? "page" : undefined} onClick={() => setVista(v)}>{t}</button>)}</nav>
-        <button className="go b" onClick={() => invoke("panel", { on: true })} title="A pantalla completa, para verlo desde la cinta">Panel</button>
+        <button className="go b" disabled={!e?.vivo.activo} onClick={() => invoke("panel", { on: true })} title={e?.vivo.activo ? "A pantalla completa, para verlo desde la cinta" : "Se puede abrir con un juego abierto"}>Panel</button>
         {e && <Pausa e={e} />}
       </header>
       <main>
@@ -55,7 +55,7 @@ function Resumen({ e, ir }: { e: Estado; ir: (v: Vista) => void }) {
         <Juego e={e} />
       </div>
       <div className="bloque ahora">
-        <div><small>Ahora</small><strong>{m.paused ? "En pausa" : m.tired ? "Sin aguante: a trotar" : m.hands ? "Manos libres" : m.free ? "Mando normal" : b?.phase === "running" ? m.standing ? "Quieto, con la cinta al mínimo" : (m.mode === "run" ? (m.sprinting ? "Corriendo" : "Acelerando para correr") : "Andando") : "Cinta parada"}</strong></div>
+        <div><small>Ahora</small><strong>{m.paused ? "En pausa" : !v.activo ? "Sin juego: no toco la cinta" : m.tired ? "Sin aguante: a trotar" : m.hands ? "Manos libres" : m.free ? "Mando normal" : b?.phase === "running" ? m.standing ? "Quieto, con la cinta al mínimo" : (m.mode === "run" ? (m.sprinting ? "Corriendo" : "Acelerando para correr") : "Andando") : "Cinta parada"}</strong></div>
         <div><small>Velocidad pedida</small><strong>{b?.phase === "running" ? `${num(m.target)} km/h` : "—"}</strong></div>
         <div><small>Cinta</small><strong>{b ? `${num(b.phase === "running" ? m.real : b.speed)} km/h · ${num(b.incline, 0)} %` : "—"}</strong></div>
       </div>
@@ -241,7 +241,7 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
       </span>
     </div>
   );
-  const sino = (k: "startHidden" | "closeHides" | "hideInGame" | "panelInGame" | "beep", nombre: string, texto: string) => (
+  const sino = (k: "startHidden" | "closeHides" | "hideInGame" | "panelInGame" | "anyGame" | "beep", nombre: string, texto: string) => (
     <Interruptor key={k} nombre={nombre} texto={texto} on={c[k]} cambia={() => guarda({ ...c, [k]: !c[k] })} />
   );
   const btn = (k: "run" | "pause" | "hands", nombre: string, texto: string) => (
@@ -259,7 +259,8 @@ function Ajustes({ vista }: { vista: "mando" | "cinta" | "ajustes" }) {
           {sino("closeHides", "Al cerrar la ventana, seguir junto al reloj", "Si no, se cierra del todo y el juego se queda sin mando. Al salir, siempre se para antes la cinta.")}
           {sino("hideInGame", "Esconderse al empezar a jugar", "Cuando se abre uno de los juegos de la pestaña Juegos.")}
           <PantallaPanel valor={c.panelScreen} cambia={(x) => guarda({ ...c, panelScreen: x }).then(() => invoke("mueve_panel"))} />
-          {sino("panelInGame", "Abrir el panel al empezar a jugar", "En su pantalla, sin quitarle el sitio al juego. Se cierra con Esc o con su botón.")}
+          {sino("panelInGame", "Abrir el panel al empezar a jugar", "En su pantalla, sin quitarle el sitio al juego. Se cierra solo al cerrar el juego, con Esc o con su botón.")}
+          {sino("anyGame", "Llevar la cinta sin un juego conocido", "Para jugar a otros que no están en la pestaña Juegos. Si no, sin juego el mando no mueve la cinta ni se abre el panel.")}
           <ConWindows />
           {sino("beep", "Pitar", "Agudo al entrar en manos libres, grave al volver a la cinta, y tres notas bajando cuando el personaje se queda sin aguante.")}
         </div>

@@ -5,6 +5,7 @@
 
 pub mod config;
 pub mod game;
+pub mod gate;
 pub mod motor;
 pub mod pad;
 pub mod session;

@@ -61,6 +61,8 @@ pub struct Config {
     pub close_hides: bool,
     /// Esconder la ventana al abrirse un juego.
     pub hide_in_game: bool,
+    /// Llevar la cinta aunque no haya abierto un juego de los conocidos: para jugar a otros.
+    pub any_game: bool,
     /// El panel a pantalla completa: en qué monitor (vacío, el que no sea el principal) y si se abre solo al empezar a jugar.
     pub panel_screen: String,
     pub panel_in_game: bool,
@@ -89,7 +91,7 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, rest: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), buttons: Buttons::default() }
+        Self { run: 6.0, max_speed: 8.0, max_incline: 6.0, slope: true, rest: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), buttons: Buttons::default() }
     }
 }
 

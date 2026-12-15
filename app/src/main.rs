@@ -18,7 +18,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bodylink_core::{Belt, Order, Phase, config::{Config, GAMES}, game::Game, motor::{Beep, Motor}, pad::Pad, session::Session, sim::Sim};
+use bodylink_core::{Belt, Order, Phase, config::{Config, GAMES}, game::Game, gate::Gate, motor::{Beep, Motor}, pad::Pad, session::Session, sim::Sim};
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_autostart::ManagerExt;
@@ -73,6 +73,8 @@ struct Vivo {
     /// Lo que cuenta el mod del juego.
     game: Option<Game>,
     abierto: Option<&'static str>,
+    /// Hay juego (o la cinta simulada): BodyLink puede llevar la cinta, y el panel tiene sentido.
+    activo: bool,
     ordenes: Vec<String>,
 }
 
@@ -91,7 +93,7 @@ fn bucle(handle: AppHandle) {
     let stadia = stadia::Stadia::arranca();
     let mut cara = bandeja::Cara::Parado;
     let mut jugando = false;
-    let mut estrenada = false;
+    let mut puerta = Gate::Off;
     let mut vibra_hasta = 0;
     // Las que faltan por empezar, y desde cuándo puede la siguiente.
     let (mut faltan, mut siguiente) = (0u8, 0i64);
@@ -118,7 +120,24 @@ fn bucle(handle: AppHandle) {
             None => app.enlace.lock().unwrap().belt,
         };
         let game = app.juego.ultimo();
-        let out = app.motor.lock().unwrap().step(now, real.map(|r| r.1), belt, game, &c);
+        let simulada = app.sim.lock().unwrap().is_some();
+        let activo = abierto.is_some() || c.any_game || simulada;
+        let antes = puerta;
+        puerta = puerta.step(activo, belt, app.enlace.lock().unwrap().guiada);
+        if puerta != antes {
+            // Cerrando, la para como el botón; ya parada, la suelta.
+            app.motor.lock().unwrap().set_paused(puerta == Gate::Closing);
+            if puerta == Gate::On {
+                app.sesion.lock().unwrap().start_from(belt.map_or(0.0, |b| b.meters));
+            }
+            if antes == Gate::On {
+                let h = handle.clone();
+                std::thread::spawn(move || panel::cambia(&h, false));
+            }
+        }
+        // Sin juego, el motor no ve la cinta: el mando pasa tal cual y no se le pide nada.
+        let suya = belt.filter(|_| puerta != Gate::Off);
+        let out = app.motor.lock().unwrap().step(now, real.map(|r| r.1), suya, game, &c);
         app.juego.pon_tope(out.character);
         if abierto.is_some() != jugando {
             jugando = !jugando;
@@ -142,11 +161,7 @@ fn bucle(handle: AppHandle) {
         {
             let va = app.motor.lock().unwrap().real;
             let mut s = app.sesion.lock().unwrap();
-            if let Some(b) = belt.filter(|_| !estrenada) {
-                estrenada = true;
-                s.start_from(b.meters);
-            }
-            s.step(now, belt, va, abierto);
+            s.step(now, suya, va, abierto);
         }
         let error = match virt.as_mut() {
             Ok(v) => v.manda(&out.pad).err(),
@@ -201,6 +216,7 @@ fn bucle(handle: AppHandle) {
             v.vibra_juego = juego;
             v.game = game;
             v.abierto = abierto;
+            v.activo = activo;
             v.belt = belt;
             v.nota = out.note.map(str::to_string);
             for o in &out.orders {

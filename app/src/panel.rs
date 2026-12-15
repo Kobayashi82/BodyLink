@@ -41,6 +41,9 @@ pub fn cambia(app: &AppHandle, on: bool) -> Result<(), String> {
     if !on {
         return Ok(());
     }
+    if !app.state::<App>().vivo.lock().unwrap().activo {
+        return Err("no hay ningún juego abierto".into());
+    }
     let elegido = app.state::<App>().config.lock().unwrap().panel_screen.clone();
     let l = monitores(app);
     // El elegido; si no está, el primero que no sea el principal, donde estará el juego; y si solo hay uno, ese.

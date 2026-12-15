@@ -140,6 +140,9 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
   hasta que el personaje lo recupera del todo, tampoco deja subir al stick ni a L3. Medido en Kingdom Come II: 47 segundos de
   sprint (3,7 por segundo de 177). Con el botón de esprintar aún pulsado se queda a cero; al soltarlo se recupera trotando:
   un tercio en 1 segundo y lleno en 6. Por eso se suelta en cuanto se agota.
+- **Sin juego, BodyLink no toca la cinta** (decidido el 15-12-2026): el mando no la arranca ni la mueve, y el panel no se
+  abre. Al cerrar el juego, la para si la estaba llevando, y cierra el panel. Para juegos que no conoce hay una opción en
+  Ajustes. La cinta simulada de Probar sí funciona sin juego.
 - **Los botones de la propia cinta** también valen: la velocidad que pongan pasa a ser la pedida.
 - **La regla**: el personaje va con la cinta, al acelerar y al frenar. La cinta marca la velocidad pedida al instante, así
   que la de verdad se calcula: acelera y frena 0,8 km/h por segundo (medido por el usuario: del mínimo a 5 y al revés, unos 5 segundos); se ajusta en
