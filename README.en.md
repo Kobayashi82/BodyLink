@@ -9,6 +9,8 @@ the treadmill tilts with the slopes in the game.
 
 [Español](README.md) · **English**
 
+![BodyLink: the home screen, with the treadmill, the connections and the paces](docs/images/bodylink.png)
+
 </div>
 
 When you walk on the treadmill, the character walks; when you stop, it stops. The camera and the buttons stay on the gamepad, and the scenery is the game world.

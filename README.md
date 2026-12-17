@@ -9,6 +9,8 @@ la cinta se inclina con las cuestas del juego.
 
 **Español** · [English](README.en.md)
 
+![BodyLink: el inicio, con la cinta, las conexiones y los ritmos](docs/images/bodylink.png)
+
 </div>
 
 Al andar en la cinta, el personaje anda; al pararse, se para. La cámara y los botones siguen en el mando, y el paisaje es el mundo del juego.
