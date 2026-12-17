@@ -8,7 +8,7 @@ const GRUPOS = [["aspecto", "Aspecto"], ["cinta", "Cinta"], ["botones", "Botones
 type Grupo = (typeof GRUPOS)[number][0];
 const BOTONES = NOMBRES.map((n) => ({ valor: n, texto: n }));
 type SiNo = "slope" | "rest" | "camera" | "startHidden" | "closeHides" | "hideInGame" | "panelInGame" | "anyGame" | "beep";
-type Numero = "run" | "maxSpeed" | "maxIncline" | "throttle" | "step" | "beltRate" | "brakeRate";
+type Numero = "run" | "maxSpeed" | "maxIncline" | "cameraWait" | "throttle" | "step" | "beltRate" | "brakeRate";
 
 /** Los botones y los límites de la cinta, que pone BodyLink (K-Fitness solo recorta a lo que da la cinta), y el programa. */
 export default function Ajustes() {
@@ -60,6 +60,7 @@ export default function Ajustes() {
         <h2 className="titulo">Cuándo actúa sola</h2>
         <div className="ajustes">
           {sino("camera", "Usar la cámara de la cinta", "Si te paras o te bajas, el personaje se para y la cinta va al mínimo.")}
+          {c.camera && paso("cameraWait", "Margen de la cámara", 1, "s", "Lo que espera sin verte andar antes de pararte. Si te para andando, súbelo.", 0)}
           {sino("rest", "Bajar al quedarse sin aguante", "La cinta baja a trotar cuando el personaje se agota.")}
           {sino("anyGame", "Llevar la cinta sin un juego conocido", "Para jugar a los que no están en Juegos.")}
         </div>

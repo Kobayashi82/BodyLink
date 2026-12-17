@@ -162,6 +162,8 @@ pub struct Motor {
     pub seen: Option<bool>,
     #[serde(skip)]
     seen_was: Option<bool>,
+    /// Desde cuándo la cámara no te ve andar.
+    unseen_since: Option<i64>,
     /// La última vez que el juego pedía el mando tal cual.
     #[serde(skip)]
     busy_at: i64,
@@ -222,7 +224,7 @@ impl Motor {
     pub fn new() -> Self {
         Self {
             mode: Mode::Walk, paused: false, target: MIN, standing: true, free: false, hands: false, tired: false, locked: false, jumped: false, recovered: (0.0, 0), ask_hands: false, fleeing: false, sprinting: false, real: 0.0,
-            prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, trot_held: false, forward_since: None, button_since: None, back_since: None, seen: None, seen_was: None, busy_at: i64::MIN / 2, wait_release: false,
+            prev: 0, moving: false, last_order: None, settle: (0.0, 0), pulse_until: 0, trot_held: false, forward_since: None, button_since: None, back_since: None, seen: None, seen_was: None, unseen_since: None, busy_at: i64::MIN / 2, wait_release: false,
             cruise: MIN, sent: (0.0, 0), confirmed: false, tilt_confirmed: false, tilt_since: None, tilt: None, trotting: false, stick_fix: 0.0, test_stick: None, test_grip: false, game_speed: None, sprint_off_since: None, push: None, last_step: 0, next_tick: None, stopped_stale: false,
         }
     }
@@ -459,17 +461,24 @@ impl Motor {
         // La cámara deja de verte andar (quieto en los laterales, o te has bajado): como un toque del botón central. Solo al
         // cambiar: si luego se empuja el stick, manda el stick.
         let seen = self.seen.filter(|_| c.camera);
+        // Desde cuándo dice, sin parar, que no andas. Si duda, es que vuelve a ver pasos: se empieza otra vez.
+        if seen == Some(false) {
+            self.unseen_since.get_or_insert(now);
+        } else {
+            self.unseen_since = None;
+        }
         if self.real < CAMERA_FROM {
+            self.unseen_since = None;
             // Despacio no se fía: y al acelerar, tiene que haberle visto andar antes de contar que se ha parado.
             self.seen_was = Some(false);
-        } else if seen == Some(false) && self.seen_was == Some(true) && !self.standing && !self.free {
+        } else if self.unseen_since.is_some_and(|t| (now - t) as f64 >= c.camera_wait * 1000.0) && self.seen_was == Some(true) && !self.standing && !self.free {
+            self.seen_was = Some(false);
             self.fleeing = false;
             self.stand();
             self.wait_release = true;
             out.rumble = out.rumble.max(1);
         }
-        // Al romperse el paso, K-Fitness duda un momento antes de decir que no andas: mientras, vale lo último que se vio.
-        if self.real >= CAMERA_FROM && seen.is_some() {
+        if self.real >= CAMERA_FROM && seen == Some(true) {
             self.seen_was = seen;
         }
         if seen == Some(false) && self.standing {
@@ -997,6 +1006,7 @@ mod tests {
     #[test]
     fn the_camera_stands_him_when_nobody_walks() {
         let mut r = Rig::at(4.0);
+        r.c.camera_wait = 0.0;
         r.m.seen = Some(true);
         r.hold(500, 0, 0.0);
         assert!(!r.m.standing);
@@ -1007,6 +1017,7 @@ mod tests {
         r.hold(1500, 0, 1.0);
         assert!(!r.m.standing, "aunque la cámara siga sin verle, el stick manda");
         let mut r = Rig::at(1.5);
+        r.c.camera_wait = 0.0;
         r.hold(1200, 0, -1.0);
         r.hold(100, 0, 0.0);
         r.m.seen = Some(false);
@@ -1021,11 +1032,15 @@ mod tests {
         r.hold(500, 0, 0.0);
         assert!(r.m.standing, "visto andar y luego no: ahora sí");
         let mut r = Rig::at(4.0);
-        for seen in [Some(true), None, Some(false)] {
+        r.c.camera_wait = 4.0;
+        // Te pierde un momento, dos veces: nada. Cuatro segundos seguidos, aunque antes dudara: te has parado.
+        for (seen, ms) in [(Some(true), 500), (Some(false), 3000), (Some(true), 100), (None, 500), (Some(false), 3000)] {
             r.m.seen = seen;
-            r.hold(500, 0, 0.0);
+            r.hold(ms, 0, 0.0);
+            assert!(!r.m.standing, "{seen:?}");
         }
-        assert!(r.m.standing, "aunque entre medias dude");
+        r.hold(1500, 0, 0.0);
+        assert!(r.m.standing);
         let mut r = Rig::at(4.0);
         r.c.camera = false;
         r.m.seen = Some(false);

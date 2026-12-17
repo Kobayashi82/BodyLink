@@ -22,7 +22,7 @@ export type Cuestas = { part: number; meters: number; every: number; step: numbe
 /** `changed`: no tiene los predeterminados (`base`). `factory`: los de fábrica, si los predeterminados los ha puesto el usuario. El de `id` vacío, los que no se conocen. */
 export type JuegoConocido = { id: string; name: string; who: string; changed: boolean; tuning: Tuning; base: Tuning; factory: Tuning | null };
 export type Config = {
-  run: number; maxSpeed: number; maxIncline: number; slope: boolean; rest: boolean; tilt: Cuestas; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number; beep: boolean; startHidden: boolean; closeHides: boolean; hideInGame: boolean; anyGame: boolean; camera: boolean; panelScreen: string; panelInGame: boolean; games: Record<string, Tuning>; defaults: Record<string, Tuning>;
+  run: number; maxSpeed: number; maxIncline: number; slope: boolean; rest: boolean; tilt: Cuestas; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number; beep: boolean; startHidden: boolean; closeHides: boolean; hideInGame: boolean; anyGame: boolean; camera: boolean; cameraWait: number; panelScreen: string; panelInGame: boolean; games: Record<string, Tuning>; defaults: Record<string, Tuning>;
   buttons: { run: string; pause: string; hands: string; dpadSpeed: boolean; sprint: string; sprintStyle: "hold" | "toggle" | "tap" };
 };
 
