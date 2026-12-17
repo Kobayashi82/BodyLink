@@ -9,8 +9,8 @@ edition = "2024"
 [workspace.dependencies]
 serde = { version = "1", features = ["derive"] }
 
-# Mientras se desarrolla, que compile rápido. Para la versión terminada: codegen-units = 1, lto = true y sin incremental.
+# Versión terminada: tarda más en compilar. Para volver a desarrollar: codegen-units = 16, incremental = true y sin lto.
 [profile.release]
-codegen-units = 16
-incremental = true
+codegen-units = 1
+lto = true
 strip = true
