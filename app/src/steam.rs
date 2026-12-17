@@ -164,7 +164,7 @@ pub fn convierte(r: &[u8]) -> Option<Pad> {
 /// Los paneles táctiles, detrás de los sticks. En el 0x47, con dos bytes más delante.
 fn paneles(r: &[u8]) -> Paneles {
     let i = if r[0] == 0x47 { 20 } else { 18 };
-    if r.len() < i + 10 {
+    if r.len() < i + 12 {
         return Paneles::default();
     }
     let bits = u32::from_le_bytes([r[2], r[3], r[4], r[5]]);
@@ -175,6 +175,7 @@ fn paneles(r: &[u8]) -> Paneles {
         der: (bits & 0x20_0000 != 0).then(|| en(i + 6)),
         pulsa_izq: bits & 0x400_0000 != 0,
         pulsa_der: bits & 0x40_0000 != 0,
+        presion: u16::from_le_bytes([r[i + 10], r[i + 11]]),
     }
 }
 

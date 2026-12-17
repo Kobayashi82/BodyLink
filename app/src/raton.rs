@@ -2,7 +2,7 @@
 //! quita porque además pone los botones como teclas. El derecho mueve el puntero, y al soltarlo sigue un poco, como una bola;
 //! el izquierdo es la rueda. Pulsarlos, clic y clic derecho.
 
-use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
+use std::{collections::VecDeque, sync::atomic::{AtomicU32, Ordering::Relaxed}};
 
 use windows::Win32::UI::Input::KeyboardAndMouse::{INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_WHEEL, MOUSEINPUT, SendInput};
 
@@ -15,6 +15,13 @@ const PUNTOS: f64 = 0.026;
 const TEMBLOR: f64 = 60.0;
 /// Lo que hay que arrastrar para un diente de la rueda.
 const DIENTE: f64 = 6000.0;
+/// Al levantar el dedo, el punto baja de golpe unas 1500 unidades mientras la presión cae a cero (medido con el mando del
+/// usuario): parecía que lo había movido hacia abajo. Con el dedo casi en el aire, cada movimiento espera estos segundos, y si
+/// resulta que se estaba soltando, no se hace.
+const ESPERA: f64 = 0.09;
+/// Casi en el aire: menos de esta presión, o de esta parte de la que se venía haciendo.
+const LIGERA: f64 = 60.0;
+const CAE: f64 = 0.45;
 /// Al soltar, la velocidad cae a un tercio en estos segundos.
 const FRENO: f64 = 0.22;
 /// Por debajo de esta velocidad (puntos por segundo), se para.
@@ -27,6 +34,8 @@ pub struct Paneles {
     pub der: Option<(i16, i16)>,
     pub pulsa_izq: bool,
     pub pulsa_der: bool,
+    /// Lo que aprieta el dedo en el derecho.
+    pub presion: u16,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -44,6 +53,10 @@ pub struct Raton {
     izq: Option<f64>,
     /// Puntos por segundo.
     va: (f64, f64),
+    /// Los movimientos que esperan, con lo que llevan esperando.
+    cola: VecDeque<(f64, (f64, f64))>,
+    /// Lo que venía apretando: baja poco a poco.
+    aprieta: f64,
     /// Lo que aún no llega a un punto.
     resto: (f64, f64),
     clic: bool,
@@ -67,9 +80,18 @@ impl Raton {
         match (p.der, self.der) {
             (Some((x, y)), Some(a)) => {
                 let d = (x as f64 - a.0, y as f64 - a.1);
+                let mut nuevo = (0.0, 0.0);
                 if d.0.hypot(d.1) >= TEMBLOR {
-                    mueve = (d.0 * PUNTOS * por, -d.1 * PUNTOS * por);
+                    nuevo = (d.0 * PUNTOS * por, -d.1 * PUNTOS * por);
                     self.der = Some((x as f64, y as f64));
+                }
+                let presion = p.presion as f64;
+                self.aprieta = presion.max(self.aprieta * (-dt / 0.3).exp());
+                let espera = if presion < LIGERA.max(self.aprieta * CAE) { ESPERA } else { 0.0 };
+                self.cola.iter_mut().for_each(|m| m.0 += dt);
+                self.cola.push_back((0.0, nuevo));
+                while let Some((_, m)) = self.cola.pop_front_if(|m| m.0 >= espera) {
+                    mueve = (mueve.0 + m.0, mueve.1 + m.1);
                 }
                 // La velocidad a la que va el dedo, suavizada.
                 let k = (dt / 0.03).min(1.0);
@@ -77,10 +99,13 @@ impl Raton {
             }
             (Some((x, y)), None) => {
                 // Al tocar, se para.
-                (self.der, self.va, self.resto) = (Some((x as f64, y as f64)), (0.0, 0.0), (0.0, 0.0));
+                (self.der, self.va, self.resto, self.aprieta) = (Some((x as f64, y as f64)), (0.0, 0.0), (0.0, 0.0), 0.0);
+                self.cola.clear();
             }
             (None, _) => {
+                // Lo que esperaba era el dedo soltándose.
                 self.der = None;
+                self.cola.clear();
                 let k = (-dt / FRENO).exp();
                 self.va = (self.va.0 * k, self.va.1 * k);
                 if self.va.0.hypot(self.va.1) < QUIETO {
@@ -148,7 +173,7 @@ mod tests {
     #[test]
     fn el_dedo_mueve_el_puntero_y_al_soltar_sigue_un_poco() {
         let mut r = Raton::default();
-        let der = |x: i16, y: i16| Paneles { der: Some((x, y)), ..Default::default() };
+        let der = |x: i16, y: i16| Paneles { der: Some((x, y)), presion: 400, ..Default::default() };
         assert!(r.paso(der(-10_000, 0), DT, 1.0).is_empty(), "tocar no mueve");
         // Media vuelta al panel hacia la derecha y arriba, en un quinto de segundo.
         let l: Vec<_> = (1..=50).flat_map(|i| r.paso(der(-10_000 + i * 400, i * 200), DT, 1.0)).collect();
@@ -162,6 +187,32 @@ mod tests {
         let l: Vec<_> = (0..500).flat_map(|i| r.paso(der(i % 3 * 20, i % 2 * 25), DT, 1.0)).collect();
         assert_eq!(suma(&l), (0, 0));
         assert!(r.paso(Paneles::default(), DT, 1.0).is_empty(), "soltarlo quieto no lo lanza");
+    }
+
+    #[test]
+    fn levantar_el_dedo_no_mueve() {
+        // Las últimas posiciones de gestos del usuario, cada 46 ms: alto y presión. En medio, en línea recta.
+        let gesto = |l: &[(i16, u16)]| {
+            let mut r = Raton::default();
+            let mut s = 0;
+            for (a, b) in l.iter().zip(&l[1..]) {
+                for k in 0..12 {
+                    let f = k as f64 / 12.0;
+                    let y = a.0 as f64 + (b.0 as f64 - a.0 as f64) * f;
+                    let presion = a.1 as f64 + (b.1 as f64 - a.1 as f64) * f;
+                    s += suma(&r.paso(Paneles { der: Some((0, y as i16)), presion: presion as u16, ..Default::default() }, DT, 1.0)).1;
+                }
+            }
+            s + suma(&(0..500).flat_map(|_| r.paso(Paneles::default(), DT, 1.0)).collect::<Vec<_>>()).1
+        };
+        // Parado y se suelta: baja de 8142 a 6670 (38 puntos), y no se nota.
+        let s = gesto(&[(8092, 178), (8174, 159), (8142, 0), (6670, 0)]);
+        assert!(s.abs() <= 6, "{s}");
+        let s = gesto(&[(4236, 255), (4180, 159), (4024, 24), (2540, 0)]);
+        assert!(s.abs() <= 8, "{s}");
+        // Muy suave todo el rato, pero moviéndose: cuenta, y al soltarlo en marcha, sigue.
+        let s = gesto(&[(-9586, 30), (-6000, 20), (-2298, 10), (1000, 0), (4440, 0), (8000, 0)]);
+        assert!(s < -380, "{s}");
     }
 
     #[test]
