@@ -42,16 +42,26 @@ pub fn arranca() -> Directo {
 
 fn hilo(d: &Directo) {
     let Ok(mut api) = HidApi::new() else { return };
+    let es = |x: &hidapi::DeviceInfo| x.vendor_id() == VID && PIDS.contains(&x.product_id()) && x.usage_page() >= 0xFF00;
+    // Lo primero, esconderlo: también si no está puesto, para que al enchufarlo Steam no llegue antes.
+    let mut reservado: Vec<String> = api.device_list().filter(|x| es(x)).map(|x| x.path().to_string_lossy().to_string()).collect();
+    crate::hidhide::reserva(&reservado);
     loop {
         let _ = api.refresh_devices();
         let sitios: Vec<(HidDevice, String)> = api.device_list()
-            .filter(|x| x.vendor_id() == VID && PIDS.contains(&x.product_id()) && x.usage_page() >= 0xFF00)
+            .filter(|x| es(x))
             .filter_map(|x| Some((x.open_device(&api).ok()?, x.path().to_string_lossy().to_string())))
             .collect();
         if sitios.is_empty() {
             crate::hidhide::sin_receptor();
             std::thread::sleep(BUSCA);
             continue;
+        }
+        let rutas: Vec<String> = sitios.iter().map(|s| s.1.clone()).collect();
+        if rutas != reservado {
+            reservado = rutas.clone();
+            // Aparte: tarda, y el mando no espera.
+            std::thread::spawn(move || crate::hidhide::reserva(&rutas));
         }
         // Con el receptor puesto y el mando apagado se espera aquí, sin volver a abrirlo todo; de vez en cuando, por si hay
         // otro.
@@ -61,9 +71,7 @@ fn hilo(d: &Directo) {
             for (dev, ruta) in &sitios {
                 match dev.read_timeout(&mut buf, 25) {
                     Ok(n) if convierte(&buf[..n]).is_some() => {
-                        let r = ruta.clone();
-                        // Aparte: tarda, y el mando no espera.
-                        std::thread::spawn(move || crate::hidhide::esconde(&r));
+                        crate::hidhide::conectado(ruta);
                         lee(d, dev);
                         d.quita();
                         crate::hidhide::desconectado(ruta);

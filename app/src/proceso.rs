@@ -59,8 +59,9 @@ fn busca() -> Option<(&'static str, u32)> {
     procesos(|nombre, pid| GAMES.iter().find(|g| g.2.eq_ignore_ascii_case(nombre) && con_ventana(pid)).map(|g| (g.0, pid)))
 }
 
-pub fn corre(exe: &str) -> bool {
-    procesos(|nombre, _| nombre.eq_ignore_ascii_case(exe).then_some(())).is_some()
+/// El proceso de un programa abierto.
+pub fn pid(exe: &str) -> Option<u32> {
+    procesos(|nombre, pid| nombre.eq_ignore_ascii_case(exe).then_some(pid))
 }
 
 impl Abierto {
