@@ -1,16 +1,15 @@
 import { useEffect, useState } from "react";
-import { type Config, type Cuestas, invoke, type JuegoConocido, nombreBoton, NOMBRES, type Tuning } from "./api";
+import { botones, type Config, type Cuestas, invoke, type JuegoConocido, type Tuning } from "./api";
 import { Elegir } from "./Combo";
 import { Fila, Paso } from "./Controles";
 import { type Ico, Icono, ICONOS } from "./Iconos";
 import Ritmos from "./Ritmos";
 
-const BOTONES = NOMBRES.map((n) => ({ valor: n, texto: nombreBoton(n) }));
 const ESTILOS = [{ valor: "hold", texto: "Mantenido" }, { valor: "toggle", texto: "Una pulsación" }, { valor: "tap", texto: "Pulsándolo seguido" }];
 const ico = (id: string): Ico => (id in ICONOS ? (id as Ico) : "general");
 
 /** Lo que cambia de un juego a otro. BodyLink ve cuál está abierto y pone lo suyo. `va`: a cuánto va la cinta. */
-export default function Juegos({ abierto, va }: { abierto: string | null; va?: number }) {
+export default function Juegos({ abierto, va, steam }: { abierto: string | null; va?: number; steam: boolean }) {
   const [c, setC] = useState<Config>();
   const [l, setL] = useState<JuegoConocido[]>([]);
   const [cual, setCual] = useState(abierto ?? "kcd2");
@@ -62,7 +61,7 @@ export default function Juegos({ abierto, va }: { abierto: string | null; va?: n
         {paso("sprintAt", "Esprintar desde")}
         <Paso nombre="Stick al andar" texto="Cuánto se inclina para que el personaje ande." valor={t.stickWalk * 100} de={5} unidad="%" d={0} pon={(v) => pon({ stickWalk: Math.round(v) / 100 })} />
         <Fila nombre="Botón de esprintar" texto="El que usa el juego. BodyLink lo pulsa por ti.">
-          <Elegir etiqueta="Botón de esprintar" valor={t.sprint} opciones={BOTONES} cambia={(x) => pon({ sprint: x })} />
+          <Elegir etiqueta="Botón de esprintar" valor={t.sprint} opciones={botones(steam, t.sprint)} cambia={(x) => pon({ sprint: x })} />
         </Fila>
         <Fila nombre="Cómo se pulsa">
           <Elegir etiqueta="Cómo se pulsa" valor={t.sprintStyle} opciones={ESTILOS} cambia={(x) => pon({ sprintStyle: x as Tuning["sprintStyle"] })} />

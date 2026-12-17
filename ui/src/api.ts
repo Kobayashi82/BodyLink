@@ -8,7 +8,7 @@ export type Fase = "idle" | "countdown" | "running" | "stopping" | "paused" | "f
 export type Belt = { phase: Fase; speed: number; incline: number; meters: number; seconds: number; at: number };
 export type Game = { combat: boolean; dialog: boolean; mounted: boolean; speed: number; height: number; slope: number; stamina: number | null; at: number };
 export type Estado = {
-  vivo: { real: Pad | null; fuente: string | null; virtualPad: Pad; virtualSlot: number | null; virtualError: string | null; belt: Belt | null; nota: string | null; ordenes: string[]; game: Game | null; abierto: string | null; activo: boolean };
+  vivo: { real: Pad | null; fuente: string | null; steam: boolean; virtualPad: Pad; virtualSlot: number | null; virtualError: string | null; belt: Belt | null; nota: string | null; ordenes: string[]; game: Game | null; abierto: string | null; activo: boolean };
   enlace: { kfitness: boolean; cinta: boolean; guiada: boolean; belt: Belt | null; error: string | null };
   motor: { mode: "walk" | "run"; paused: boolean; target: number; standing: boolean; free: boolean; hands: boolean; fleeing: boolean; tired: boolean; locked: boolean; sprinting: boolean; real: number; seen: boolean | null };
   sim: boolean;
@@ -32,6 +32,8 @@ export const NOMBRES = ["A", "B", "X", "Y", "LB", "RB", "View", "Menu", "L3", "R
 /** Cómo se llaman en la pantalla. */
 const LARGOS: Record<string, string> = { Stadia: "Central", Asistente: "Asistente o ···" };
 export const nombreBoton = (n: string) => LARGOS[n] ?? n;
+/** Para elegir uno. Los de detrás, solo con el Steam Controller conectado, o si ya es el elegido. */
+export const botones = (steam: boolean, elegido: string) => NOMBRES.filter((n) => steam || n === elegido || !/^[LR][45]$/.test(n)).map((n) => ({ valor: n, texto: nombreBoton(n) }));
 
 export const FASES: Record<Fase, string> = { idle: "Parada", countdown: "Cuenta atrás", running: "En marcha", stopping: "Frenando", paused: "En pausa", fault: "Falta la llave" };
 

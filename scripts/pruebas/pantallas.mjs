@@ -26,7 +26,7 @@ const raiz = `http://127.0.0.1:${web.address().port}/`;
 const pad = (x = {}) => ({ buttons: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0, ...x });
 const belt = (phase, speed = 0, incline = 0) => ({ phase, speed, incline, meters: 1840, seconds: 1500, at: 1 });
 const estado = (x = {}) => ({
-  vivo: { real: pad(), fuente: "Stadia", virtualPad: pad(), virtualSlot: 0, virtualError: null, belt: belt("idle"), nota: null, ordenes: [], game: null, abierto: null, activo: false, ...x.vivo },
+  vivo: { real: pad(), fuente: "Stadia", steam: false, virtualPad: pad(), virtualSlot: 0, virtualError: null, belt: belt("idle"), nota: null, ordenes: [], game: null, abierto: null, activo: false, ...x.vivo },
   enlace: { kfitness: true, cinta: true, guiada: false, belt: null, error: null, ...x.enlace },
   motor: { mode: "walk", paused: false, target: 0, standing: false, free: false, hands: false, fleeing: false, tired: false, locked: false, sprinting: false, real: 0, seen: true, ...x.motor },
   sim: !!x.sim,
@@ -65,6 +65,7 @@ const CASOS = [
   ["inicio-receptor", "", estado({ vivo: { fuente: "Steam Controller" } }), { oculto: { instalado: true, activo: true, permitido: true, mando: true, steam: true } }],
   ["mando-estrecha", "mando", estado({ sim: true, vivo: { activo: true, belt: belt("running", 6.4, 2) } }), { ancho: 760 }],
   ...["Aspecto", "Cinta", "Botones", "Panel", "Programa"].map((t) => [`ajustes-${t.toLowerCase()}`, "ajustes", estado(), { pulsa: clic(t) + (t === "Botones" || t === "Panel" ? `;setTimeout(() => document.querySelector(".combo-boton").click(), 100)` : "") }]),
+  ["ajustes-steam", "ajustes", estado({ vivo: { fuente: "Steam Controller", steam: true } }), { pulsa: clic("Botones") }],
   ["ajustes-estrecha", "ajustes", estado(), { ancho: 760 }],
   ["panel-andando", "panel", andando, { sesion: ANDADA, ancho: 1920, alto: 1080 }],
   ["panel-cansado", "panel", estado({ vivo: { ...kcd, belt: belt("running", 5.8, 5), game: juego({ stamina: 0.04 }) }, motor: { target: 5.8, real: 6.6, tired: true, seen: false } }), { sesion: ANDADA, ancho: 1920, alto: 1080 }],

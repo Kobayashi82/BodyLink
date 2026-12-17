@@ -32,9 +32,9 @@ export default function App() {
       <Cabecera vista={vista} ver={ver} e={e} />
       <main>
         {e && vista === "inicio" && <Inicio e={e} ver={ver} />}
-        {e && vista === "juegos" && <Juegos abierto={e.vivo.abierto} va={va} />}
+        {e && vista === "juegos" && <Juegos abierto={e.vivo.abierto} va={va} steam={e.vivo.steam} />}
         {e && vista === "mando" && <Probar e={e} />}
-        {vista === "ajustes" && <Ajustes />}
+        {vista === "ajustes" && <Ajustes steam={!!e?.vivo.steam} />}
       </main>
     </>
   );

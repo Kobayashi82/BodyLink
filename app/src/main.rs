@@ -67,6 +67,8 @@ struct Vivo {
     real: Option<Pad>,
     /// Cuál es: «Stadia» o «Steam Controller» (leídos directamente), o «Xbox» (por XInput).
     fuente: Option<String>,
+    /// El Steam Controller está conectado, aunque se esté usando otro: salen sus ajustes.
+    steam: bool,
     virtual_pad: Pad,
     virtual_slot: Option<u32>,
     virtual_error: Option<String>,
@@ -244,6 +246,7 @@ fn bucle(handle: AppHandle) {
             let mut v = app.vivo.lock().unwrap();
             v.real = real.map(|r| r.1);
             v.fuente = real.map(|r| match r.0 { Quien::Stadia => "Stadia", Quien::Steam => "Steam Controller", Quien::Xbox(_) => "Xbox" }.to_string());
+            v.steam = directos[1].1.is_some();
             v.virtual_pad = out.pad;
             v.virtual_slot = slot_virtual;
             v.virtual_error = error;

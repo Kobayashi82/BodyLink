@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
-import { type Config, invoke, nombreBoton, NOMBRES } from "./api";
+import { botones, type Config, invoke } from "./api";
 import { Elegir } from "./Combo";
 import { Fila, Interruptor, Paso } from "./Controles";
 import { eligeTema, TEMAS, tema } from "./temas";
 
 const GRUPOS = [["aspecto", "Aspecto"], ["cinta", "Cinta"], ["botones", "Botones"], ["panel", "Panel"], ["programa", "Programa"]] as const;
 type Grupo = (typeof GRUPOS)[number][0];
-const BOTONES = NOMBRES.map((n) => ({ valor: n, texto: nombreBoton(n) }));
 type SiNo = "slope" | "rest" | "camera" | "startHidden" | "closeHides" | "hideInGame" | "panelInGame" | "anyGame" | "beep" | "padMouse";
 type Numero = "run" | "maxSpeed" | "maxIncline" | "cameraWait" | "throttle" | "step" | "beltRate" | "brakeRate";
 
-/** Los botones y los límites de la cinta, que pone BodyLink (K-Fitness solo recorta a lo que da la cinta), y el programa. */
-export default function Ajustes() {
+/** `steam`: el Steam Controller está conectado. Los botones y los límites de la cinta, que pone BodyLink (K-Fitness solo recorta a lo que da la cinta), y el programa. */
+export default function Ajustes({ steam }: { steam: boolean }) {
   // El último apartado abierto, mientras no se cierre BodyLink.
   const [grupo, setGrupo] = useState<Grupo>(() => GRUPOS.find(([k]) => k === sessionStorage.getItem("ajustes"))?.[0] ?? "cinta");
   const [c, setC] = useState<Config>();
@@ -33,7 +32,7 @@ export default function Ajustes() {
     <Paso nombre={nombre} texto={texto} valor={c[k]} de={de} unidad={unidad} d={d} pon={(v) => void pon(k, v)} />;
   const sino = (k: SiNo, nombre: string, texto: string) => <Interruptor nombre={nombre} texto={texto} on={c[k]} cambia={() => void guarda({ ...c, [k]: !c[k] })} />;
   const btn = (k: "run" | "pause" | "hands", nombre: string, texto: string) => (
-    <Fila nombre={nombre} texto={texto}><Elegir etiqueta={nombre} valor={c.buttons[k]} opciones={BOTONES} cambia={(x) => void guarda({ ...c, buttons: { ...c.buttons, [k]: x } })} /></Fila>
+    <Fila nombre={nombre} texto={texto}><Elegir etiqueta={nombre} valor={c.buttons[k]} opciones={botones(steam, c.buttons[k])} cambia={(x) => void guarda({ ...c, buttons: { ...c.buttons, [k]: x } })} /></Fila>
   );
   return (
     <>
@@ -78,8 +77,8 @@ export default function Ajustes() {
           {btn("pause", "Parar", "Un toque, el personaje se para. Mantenido, se para la cinta.")}
           {btn("hands", "Manos libres", "El stick mueve al personaje con la cinta al mínimo. Otra vez, vuelves a andar tú.")}
           <Interruptor nombre="Cruceta arriba y abajo" texto="También cambian la velocidad de la cinta." on={c.buttons.dpadSpeed} cambia={() => void guarda({ ...c, buttons: { ...c.buttons, dpadSpeed: !c.buttons.dpadSpeed } })} />
-          {sino("padMouse", "Paneles táctiles como ratón", "En el Steam Controller. El derecho mueve el ratón y el izquierdo es la rueda; al pulsarlos, clic y clic derecho.")}
-          {c.padMouse && <Paso nombre="Velocidad del ratón" valor={c.padMouseSpeed * 100} de={10} unidad="%" d={0} pon={(v) => void guarda({ ...c, padMouseSpeed: Math.round(v) / 100 })} />}
+          {steam && sino("padMouse", "Paneles táctiles como ratón", "El derecho mueve el ratón y el izquierdo es la rueda; al pulsarlos, clic y clic derecho.")}
+          {steam && c.padMouse && <Paso nombre="Velocidad del ratón" valor={c.padMouseSpeed * 100} de={10} unidad="%" d={0} pon={(v) => void guarda({ ...c, padMouseSpeed: Math.round(v) / 100 })} />}
           {sino("beep", "Pitar", "Al entrar y salir de manos libres, y al quedarse sin aguante.")}
         </div>
       )}
