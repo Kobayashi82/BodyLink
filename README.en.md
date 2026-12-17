@@ -35,9 +35,10 @@ The program reads the sensors and the real gamepad, and creates a virtual Xbox c
 ## How to use it
 
 It needs Windows with [ViGEmBus](https://github.com/nefarius/ViGEmBus) (the virtual gamepad) and K-Fitness open for the
-treadmill. The **Probar** (test) tab shows both gamepads live and has a simulated treadmill to try it without a treadmill
+treadmill. **Probar** (test) shows both gamepads live and has a simulated treadmill to try it without a treadmill
 or a game. To play, [HidHide](https://github.com/nefarius/HidHide) is also needed, so the game does not see the real
-gamepad: hide it in HidHide's own program and allow `BodyLink.exe`. The **Estado** (status) tab tells you if it is right.
+gamepad: hide it in HidHide's own program and allow `BodyLink.exe`. **Inicio** (home) has one icon
+for each thing it needs: green is fine; otherwise its tooltip tells you what to do.
 
 The left stick is the throttle: hold it forward to start the treadmill; then forward speeds it up, and back slows it down
 (held back for a second, straight to the minimum). The central button stops the character.

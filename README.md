@@ -35,9 +35,10 @@ El programa lee los sensores y el mando real, y crea un mando virtual de Xbox qu
 ## Cómo se usa
 
 Hace falta Windows con [ViGEmBus](https://github.com/nefarius/ViGEmBus) (el mando virtual) y K-Fitness abierto para la
-cinta. En la pestaña **Probar** se ven los dos mandos en directo y hay una cinta simulada para probar sin cinta ni juego.
+cinta. En **Probar** se ven los dos mandos en directo y hay una cinta simulada para probar sin cinta ni juego.
 Para jugar hace falta también [HidHide](https://github.com/nefarius/HidHide), para que el juego no vea el mando real: se
-oculta el mando en su programa y se da permiso a `BodyLink.exe`. La pestaña **Estado** dice si está bien puesto.
+oculta el mando en su programa y se da permiso a `BodyLink.exe`. En **Inicio** hay un icono por cada cosa que
+hace falta: en verde, está bien; si no, su tooltip dice qué hacer.
 
 El stick izquierdo es el acelerador: adelante, mantenido, arranca la cinta; después sube la velocidad, y atrás la baja
 (un segundo atrás, al mínimo de una vez). Al personaje lo para el botón central.

@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 import { B, type Pad } from "./api";
 
 /** Un mando de Xbox dibujado, con lo que tiene pulsado ahora. */
-export default function Mando({ p, titulo, apagado }: { p: Pad | null; titulo: string; apagado?: string }) {
+export default function Mando({ p, titulo, pie }: { p: Pad | null; titulo: string; pie: string }) {
   const x = p ?? { buttons: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
   const on = (b: number) => (x.buttons & b ? "on" : "");
   const stick = (cx: number, cy: number, sx: number, sy: number, b: number) => (
@@ -18,7 +18,7 @@ export default function Mando({ p, titulo, apagado }: { p: Pad | null; titulo: s
   );
   return (
     <figure className={`mando ${p ? "" : "sin"}`}>
-      <figcaption>{titulo}</figcaption>
+      <figcaption><h2>{titulo}</h2><small>{pie}</small></figcaption>
       <svg viewBox="0 0 400 260" role="img" aria-label={titulo}>
         <rect x="64" y="8" width="70" height="14" rx="5" className="gatillo" />
         <rect x="64" y="8" width={(x.lt / 255) * 70} height="14" rx="5" className="gatillo-lleno" />
@@ -45,7 +45,6 @@ export default function Mando({ p, titulo, apagado }: { p: Pad | null; titulo: s
         {boton(280, 110, B.X, "X", "#3c8de0")}
         {boton(305, 85, B.Y, "Y", "#e8b923")}
       </svg>
-      {!p && <p className="soft">{apagado}</p>}
     </figure>
   );
 }

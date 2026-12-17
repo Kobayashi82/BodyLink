@@ -103,13 +103,19 @@ icono, que antes para la cinta. Su punto de color dice si está parada (gris), e
 
 Pantallas:
 
-- **Estado**: una luz por pieza (K-Fitness, cinta, mando real, mando virtual, perfil) y un botón grande de **Pausa**.
-- **Mando**: qué botón del mando real es andar, correr, parar y pausa. Se configura pulsando («pulsa el botón de correr»).
-- **Cinta**: los límites propios (velocidad de andar, de correr y máxima; inclinación máxima) y lo que tarda la cinta en
-  cambiar de velocidad, que se mide sola. K-Fitness solo recorta a lo que da la cinta.
-- **Probar**, sin juego: los dos mandos dibujados en directo (el real y el virtual) con la velocidad de la cinta al lado;
-  un modo **sin cinta**, con una cinta simulada que tarda lo mismo que la de verdad, para probar desde la silla; y
-  **Medir la cinta** (pasa de 3 a 6 km/h y apunta cuánto tarda).
+Con el estilo y los dos temas de K-Fitness (Piscina y Pabellón) desde el 17-12-2026: cabecera de iconos, bloques de color y
+tooltips. El muñeco 3D es el suyo (`ui/src/figura`, copiado sin cambios: se retoca en K-Fitness y se vuelve a copiar).
+**Pausa** está siempre en la cabecera.
+
+- **Inicio**: un bloque grande con lo que pasa ahora, con el color de cada situación (los mismos que el panel) y el muñeco
+  andando a la velocidad y con la cuesta de la cinta; las conexiones (K-Fitness, cinta, cámara, mando, mando virtual y
+  HidHide), un icono cada una, verde, naranja (hace falta para jugar), rojo (hace falta ya) o apagado (ahora no cuenta), con
+  su tooltip; a qué velocidad anda, trota y esprinta el personaje; la sesión, y lo que cuenta el juego.
+- **Juegos**: lo que cambia de uno a otro, y lo general para los demás.
+- **Probar**, sin juego: los dos mandos dibujados en directo (el real y el virtual) con la velocidad de la cinta encima, y
+  un modo **sin cinta**, con una simulada que tarda lo mismo que la de verdad, para probar desde la silla.
+- **Ajustes**: Aspecto (el tema), Cinta (los límites propios y cómo responde; K-Fitness solo recorta a lo que da la cinta),
+  Mando (qué botón hace cada cosa), Panel y Programa.
 
 - **Panel**, a pantalla completa en la otra pantalla, para verlo desde la cinta: qué está pasando entre la cinta y el juego
   (en grande y con color), velocidad, inclinación, recorrido, tiempo, las dos gráficas de la sesión y lo que cuente el juego
@@ -140,7 +146,7 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
   que acabe o se toque el botón.
 - **La velocidad del personaje**: va con la de la cinta, escalada (decidido el 15-12-2026), para que el sprint de Henry no
   sea correr a tope: la cinta a 0,8 km/h es Henry a 2; a 2,5, a 6,6 (andando); a 4,5, a 12 (trotando); y a 6, a 22 (su
-  sprint máximo). Entre medias, en proporción y sin saltos. Se ajusta en Cinta.
+  sprint máximo). Entre medias, en proporción y sin saltos. Se ajusta en Ajustes, Cinta.
   - El juego solo tiene tres marchas (stick de 0,35 a 0,68, desde 0,8, y sprint). BodyLink pone la que toca y el mod la
     frena con `p_max_player_velocity` (m/s), que es exacto de 1,4 a 22 km/h (medido). `pl_movement.speedScale` no hace nada.
   - BodyLink se lo dice al mod con un archivo, `Mods/bodylink/orden.lua`, que el mod lee con `loadfile` diez veces por
@@ -161,7 +167,7 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
 - **Los botones de la propia cinta** también valen: la velocidad que pongan pasa a ser la pedida.
 - **La regla**: el personaje va con la cinta, al acelerar y al frenar. La cinta marca la velocidad pedida al instante, así
   que la de verdad se calcula: acelera y frena 0,8 km/h por segundo (medido por el usuario: del mínimo a 5 y al revés, unos 5 segundos); se ajusta en
-  Cinta.
+  Ajustes, Cinta.
 - **Seguridad**: si se pierde K-Fitness o la cinta deja de mandar datos 4 segundos, stick a cero y se pide parar.
 
 ### Conexión con K-Fitness
