@@ -12,6 +12,7 @@ mod memoria;
 mod mandos;
 mod panel;
 mod proceso;
+mod raton;
 mod stadia;
 mod steam;
 
@@ -130,6 +131,7 @@ fn bucle(handle: AppHandle) {
         };
         let abierto = app.abierto.ahora();
         let c = app.config.lock().unwrap().for_game(abierto);
+        raton::VELOCIDAD.store(if c.pad_mouse { (c.pad_mouse_speed * 100.0) as u32 } else { 0 }, std::sync::atomic::Ordering::Relaxed);
         let belt = match app.sim.lock().unwrap().as_mut() {
             Some(s) => Some(s.tick(now)),
             None => app.enlace.lock().unwrap().belt,

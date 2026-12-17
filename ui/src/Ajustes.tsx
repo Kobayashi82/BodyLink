@@ -7,7 +7,7 @@ import { eligeTema, TEMAS, tema } from "./temas";
 const GRUPOS = [["aspecto", "Aspecto"], ["cinta", "Cinta"], ["botones", "Botones"], ["panel", "Panel"], ["programa", "Programa"]] as const;
 type Grupo = (typeof GRUPOS)[number][0];
 const BOTONES = NOMBRES.map((n) => ({ valor: n, texto: nombreBoton(n) }));
-type SiNo = "slope" | "rest" | "camera" | "startHidden" | "closeHides" | "hideInGame" | "panelInGame" | "anyGame" | "beep";
+type SiNo = "slope" | "rest" | "camera" | "startHidden" | "closeHides" | "hideInGame" | "panelInGame" | "anyGame" | "beep" | "padMouse";
 type Numero = "run" | "maxSpeed" | "maxIncline" | "cameraWait" | "throttle" | "step" | "beltRate" | "brakeRate";
 
 /** Los botones y los límites de la cinta, que pone BodyLink (K-Fitness solo recorta a lo que da la cinta), y el programa. */
@@ -78,6 +78,8 @@ export default function Ajustes() {
           {btn("pause", "Parar", "Un toque, el personaje se para. Mantenido, se para la cinta.")}
           {btn("hands", "Manos libres", "El stick mueve al personaje con la cinta al mínimo. Otra vez, vuelves a andar tú.")}
           <Interruptor nombre="Cruceta arriba y abajo" texto="También cambian la velocidad de la cinta." on={c.buttons.dpadSpeed} cambia={() => void guarda({ ...c, buttons: { ...c.buttons, dpadSpeed: !c.buttons.dpadSpeed } })} />
+          {sino("padMouse", "Paneles táctiles como ratón", "En el Steam Controller. El derecho mueve el ratón y el izquierdo es la rueda; al pulsarlos, clic y clic derecho.")}
+          {c.padMouse && <Paso nombre="Velocidad del ratón" valor={c.padMouseSpeed * 100} de={10} unidad="%" d={0} pon={(v) => void guarda({ ...c, padMouseSpeed: Math.round(v) / 100 })} />}
           {sino("beep", "Pitar", "Al entrar y salir de manos libres, y al quedarse sin aguante.")}
         </div>
       )}

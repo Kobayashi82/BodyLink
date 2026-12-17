@@ -105,6 +105,9 @@ pub struct Config {
     pub any_game: bool,
     /// Si la cámara de la cinta (de K-Fitness) ve que no andas en ella, el personaje se para y la cinta va al mínimo.
     pub camera: bool,
+    /// Los paneles táctiles del Steam Controller hacen de ratón, y a qué velocidad (1, la normal).
+    pub pad_mouse: bool,
+    pub pad_mouse_speed: f64,
     /// Segundos seguidos sin verte andar antes de hacerlo, además de los 2,5 que tarda K-Fitness en decirlo: a veces pierde los
     /// pasos un momento, y paraba a quien seguía andando (17-12-2026).
     pub camera_wait: f64,
@@ -149,7 +152,7 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 6.0, max_speed: 8.0, max_incline: 15.0, slope: true, rest: true, tilt: Tilt::default(), slope_part: None, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, camera: true, camera_wait: 4.0, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), defaults: BTreeMap::new(), buttons: Buttons::default(), gears: KCD2, analog: false, stick_map: &[] }
+        Self { run: 6.0, max_speed: 8.0, max_incline: 15.0, slope: true, rest: true, tilt: Tilt::default(), slope_part: None, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, camera: true, pad_mouse: true, pad_mouse_speed: 1.0, camera_wait: 4.0, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), defaults: BTreeMap::new(), buttons: Buttons::default(), gears: KCD2, analog: false, stick_map: &[] }
     }
 }
 
@@ -301,6 +304,7 @@ impl Config {
             t.stick_walk = ok(t.stick_walk, 0.1, 1.0, d.stick_walk);
             t.tilt.fixed();
         }
+        self.pad_mouse_speed = ok(self.pad_mouse_speed, 0.2, 4.0, d.pad_mouse_speed);
         self.camera_wait = ok(self.camera_wait, 0.0, 20.0, d.camera_wait);
         self.brake_rate = ok(self.brake_rate, 0.05, 5.0, d.brake_rate);
         self.belt_rate = ok(self.belt_rate, 0.05, 5.0, d.belt_rate);

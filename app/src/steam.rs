@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 use bodylink_core::pad::{Pad, b};
 use hidapi::{HidApi, HidDevice};
 
-use crate::mandos::Directo;
+use crate::{mandos::Directo, raton::{self, Paneles, Raton}};
 
 const VID: u16 = 0x28DE;
 /// Por cable, por Bluetooth y los dos receptores.
@@ -72,7 +72,9 @@ fn hilo(d: &Directo) {
                 match dev.read_timeout(&mut buf, 25) {
                     Ok(n) if convierte(&buf[..n]).is_some() => {
                         crate::hidhide::conectado(ruta);
-                        lee(d, dev);
+                        let mut raton = Raton::default();
+                        lee(d, dev, &mut raton);
+                        raton::haz(&raton.suelta());
                         d.quita();
                         crate::hidhide::desconectado(ruta);
                         break 'busca;
@@ -90,7 +92,7 @@ fn hilo(d: &Directo) {
 }
 
 /// Lee hasta que el mando se apaga o se va.
-fn lee(d: &Directo, dev: &HidDevice) {
+fn lee(d: &Directo, dev: &HidDevice, raton: &mut Raton) {
     let mut buf = [0u8; 64];
     let mut ultimo = Instant::now();
     let mut lagarto: Option<Instant> = None;
@@ -103,8 +105,11 @@ fn lee(d: &Directo, dev: &HidDevice) {
         match dev.read_timeout(&mut buf, 20) {
             Ok(n) => {
                 if let Some(p) = convierte(&buf[..n]) {
+                    let dt = ultimo.elapsed().as_secs_f64();
                     ultimo = Instant::now();
                     d.pon(p);
+                    let por = raton::velocidad();
+                    raton::haz(&if por > 0.0 { raton.paso(paneles(&buf[..n]), dt, por) } else { raton.suelta() });
                 } else if n > 1 && matches!(buf[0], 0x46 | 0x79) && buf[1] == 1 {
                     // El receptor avisa de que se ha apagado.
                     return;
@@ -156,6 +161,23 @@ pub fn convierte(r: &[u8]) -> Option<Pad> {
     Some(Pad { buttons, lt: gatillo(6), rt: gatillo(8), lx: eje(10), ly: eje(12), rx: eje(14), ry: eje(16) })
 }
 
+/// Los paneles táctiles, detrás de los sticks. En el 0x47, con dos bytes más delante.
+fn paneles(r: &[u8]) -> Paneles {
+    let i = if r[0] == 0x47 { 20 } else { 18 };
+    if r.len() < i + 10 {
+        return Paneles::default();
+    }
+    let bits = u32::from_le_bytes([r[2], r[3], r[4], r[5]]);
+    let en = |k: usize| (i16::from_le_bytes([r[k], r[k + 1]]), i16::from_le_bytes([r[k + 2], r[k + 3]]));
+    // Tras cada posición va la presión.
+    Paneles {
+        izq: (bits & 0x200_0000 != 0).then(|| en(i)),
+        der: (bits & 0x20_0000 != 0).then(|| en(i + 6)),
+        pulsa_izq: bits & 0x400_0000 != 0,
+        pulsa_der: bits & 0x40_0000 != 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,6 +193,9 @@ mod tests {
         (r[2], r[4], r[8], r[9]) = (1, 1, 0xff, 0x7f);
         let p = convierte(&r).unwrap();
         assert_eq!((p.buttons, p.lt, p.rt), (b::GUIDE | b::A, 0, 255));
+        // El panel derecho, tocado y pulsado.
+        (r[4], r[24], r[25], r[26], r[27]) = (0x60, 0x10, 0x27, 0xf0, 0xd8);
+        assert_eq!(paneles(&r), Paneles { der: Some((10_000, -10_000)), pulsa_der: true, ..Default::default() });
         assert!(convierte(&[0x43; 54]).is_none(), "la batería no es el estado");
         assert_eq!(vibracion((180, 0)), [0x80, 0, 0, 0, 180, 180, 0, 0, 0, 0]);
     }
