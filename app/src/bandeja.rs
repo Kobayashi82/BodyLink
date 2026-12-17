@@ -44,12 +44,12 @@ impl Cara {
     }
 }
 
-/// El icono del programa con un punto de color abajo a la derecha.
+/// El icono del programa con un punto de color arriba a la derecha, en el hueco de la L.
 fn icono(base: &Image, cara: Cara) -> Image<'static> {
     let (w, h) = (base.width(), base.height());
     let mut px = base.rgba().to_vec();
-    let r = w as f32 * 0.27;
-    let (cx, cy) = (w as f32 - r - 0.5, h as f32 - r - 0.5);
+    let r = w as f32 * 0.22;
+    let (cx, cy) = (w as f32 - r - 0.5, r + 0.5);
     for y in 0..h {
         for x in 0..w {
             let d = (x as f32 - cx).hypot(y as f32 - cy);

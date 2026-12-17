@@ -5,7 +5,7 @@ import Figura from "./Figura";
 import { Accion, Ayuda, Icono } from "./Iconos";
 import type { Vista } from "./Menu";
 import Ritmos from "./Ritmos";
-import { reloj, situacion } from "./situacion";
+import { reloj, sePuedeParar, situacion } from "./situacion";
 
 type Ver = (v: Vista) => void;
 
@@ -47,7 +47,7 @@ export default function Inicio({ e, ver }: { e: Estado; ver: Ver }) {
         <section className="b-conexiones">
           <small>Conexiones</small>
           <strong>{cuantas ? (cuantas === 1 ? "Falta una cosa" : `Faltan ${cuantas} cosas`) : "Todo listo"}</strong>
-          <p className="soft">{v.activo ? falta || "Todo lo que hace falta está en su sitio." : falta ? "En naranja, lo que hace falta para jugar." : "Abre un juego cuando quieras."}</p>
+          <p className="soft">{v.activo ? falta : ""}</p>
           <ul className="conexiones">
             {cosas.map((x) => (
               <li key={x.id} className={`conexion con-ayuda n-${x.nivel}`} tabIndex={0} aria-label={`${x.nombre}: ${x.texto}`}>
@@ -61,7 +61,7 @@ export default function Inicio({ e, ver }: { e: Estado; ver: Ver }) {
       </div>
       <div className="mosaico abajo">
         <button className="b-ritmos" onClick={() => ver("juegos")}>
-          <small>{j ? `Los ritmos de ${j.who}` : "Los ritmos, según la cinta"}</small>
+          <small>{j ? `Los ritmos de ${j.who}` : "Ritmos"}</small>
           <strong>A tope, a {num(c.run)} km/h</strong>
           <Ritmos c={c} t={j?.tuning ?? c} va={marcha ? va : undefined} />
         </button>
@@ -78,11 +78,10 @@ function Ahora({ e, j, falta, ver }: { e: Estado; j?: JuegoConocido; falta: stri
   const marcha = b?.phase === "running";
   // Sin juego no se toca la cinta: lo que cuenta es si está todo para empezar.
   const x = v.activo ? situacion(e)
-    : m.paused ? { titulo: "En pausa", texto: "El mando pasa tal cual.", clase: "quieto" }
     : falta ? { titulo: "Casi listo", texto: falta, clase: "quieto" }
-    : { titulo: "Listo para jugar", texto: "Abre un juego y mantén el stick adelante: la cinta arranca sola.", clase: "anda" };
+    : { titulo: "Listo para jugar", texto: "Abre un juego y empuja el stick para andar.", clase: "anda" };
   const va = marcha ? (v.activo ? m.real : b.speed) : 0;
-  const donde = j?.name ?? (e.sim ? "Cinta simulada" : v.activo ? "Otro juego" : marcha ? "Sin juego: no toco la cinta" : "Sin juego");
+  const donde = j?.name ?? (e.sim ? "Cinta simulada" : v.activo ? "Otro juego" : "Sin juego");
   return (
     <section className={`b-estado e-${x.clase}`}>
       <small>{donde}</small>
@@ -92,13 +91,12 @@ function Ahora({ e, j, falta, ver }: { e: Estado; j?: JuegoConocido; falta: stri
       {marcha && v.activo && Math.abs(m.target - va) > 0.15 && <small>{m.target > va ? "Subiendo" : "Bajando"} a {num(m.target)} km/h</small>}
       <span className="fila">
         {v.activo ? <>
-          <Accion ico={m.paused ? "seguir" : "parar"} principal titulo={m.paused ? "Seguir" : "Pausa"} texto={m.paused ? "El mando vuelve a llevar la cinta" : "Para la cinta y deja el mando tal cual"} onClick={() => void invoke("pausa", { on: !m.paused })} />
-          <Accion ico="panel" titulo="Panel" texto="A pantalla completa, para verlo desde la cinta" onClick={() => void invoke("panel", { on: true })} />
-          {e.sim && <Accion ico="probar" titulo="Probar" texto="Los botones de la cinta simulada" onClick={() => ver("probar")} />}
-        </> : <Accion ico="probar" principal titulo="Probar" texto="Los mandos en directo y una cinta simulada" onClick={() => ver("probar")} />}
+          {sePuedeParar(e) && <Accion ico={m.paused ? "seguir" : "parar"} principal titulo={m.paused ? "Seguir" : "Pausa"} onClick={() => void invoke("pausa", { on: !m.paused })} />}
+          <Accion ico="panel" titulo="Panel (F11)" texto="Para verlo desde la cinta" onClick={() => void invoke("panel", { on: true })} />
+          {e.sim && <Accion ico="mando" titulo="Cinta simulada" onClick={() => ver("mando")} />}
+        </> : <Accion ico="mando" principal titulo="Mando" texto="Para probarlo sin abrir un juego" onClick={() => ver("mando")} />}
       </span>
-      {/* Con el juego delante no se mueve: la gráfica, para él. */}
-      <Figura id={va >= 7 ? "correr" : "cinta"} vel={va} cuesta={b?.incline ?? 0} quieto={!!v.abierto && !document.hasFocus()} />
+      <Figura id={va >= 7 ? "correr" : "cinta"} vel={va} cuesta={b?.incline ?? 0} />
     </section>
   );
 }
@@ -106,7 +104,7 @@ function Ahora({ e, j, falta, ver }: { e: Estado; j?: JuegoConocido; falta: stri
 /** Lo andado desde que se abrió el juego, con la velocidad de fondo. */
 function LaSesion({ s }: { s?: Sesion }) {
   const t = s?.total;
-  if (!t || t.seconds < 1) return <section className="b-sesion"><small>Esta sesión</small><strong>Sin andar aún</strong><small>Cuenta con la cinta en marcha y un juego abierto.</small></section>;
+  if (!t || t.seconds < 1) return <section className="b-sesion"><small>Esta sesión</small><strong>Sin andar aún</strong></section>;
   const p = s.points, fin = p.at(-1)?.t ?? 1, alto = Math.max(4, ...p.map((x) => x.speed)) * 1.1;
   const linea = p.map((x, i) => `${i ? "L" : "M"}${((x.t / fin) * 100).toFixed(2)} ${(40 - (x.speed / alto) * 40).toFixed(2)}`).join("");
   return (
@@ -129,8 +127,7 @@ function ElJuego({ e, j, ver }: { e: Estado; j?: JuegoConocido; ver: Ver }) {
   if (!g) return (
     <button className="b-juego" onClick={() => ver("juegos")}>
       <small>Juego</small>
-      <strong>{j ? "Sin datos" : "Ninguno abierto"}</strong>
-      <small>{j ? "Está abierto, pero no cuenta nada: en un menú, o sin el mod." : "Al abrir uno de los conocidos, se ponen sus ajustes."}</small>
+      <strong>{j ? "Esperando a la partida" : "Ninguno abierto"}</strong>
     </button>
   );
   return (

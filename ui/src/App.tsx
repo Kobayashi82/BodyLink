@@ -13,8 +13,8 @@ const deLaRuta = (): Vista => {
 
 export default function App() {
   const [vista, setVista] = useState<Vista>(deLaRuta);
-  // En Probar se mira el mando moviéndose: más a menudo.
-  const e = useEstado(vista === "probar" ? 50 : 250);
+  // En Mando se mira el mando moviéndose: más a menudo.
+  const e = useEstado(vista === "mando" ? 50 : 250);
   // Cada pantalla, un paso del historial: el botón «atrás» del ratón vuelve a la anterior.
   const ver = (v: Vista) => {
     if (v !== deLaRuta()) history.pushState(null, "", `#${v}`);
@@ -33,7 +33,7 @@ export default function App() {
       <main>
         {e && vista === "inicio" && <Inicio e={e} ver={ver} />}
         {e && vista === "juegos" && <Juegos abierto={e.vivo.abierto} va={va} />}
-        {e && vista === "probar" && <Probar e={e} />}
+        {e && vista === "mando" && <Probar e={e} />}
         {vista === "ajustes" && <Ajustes />}
       </main>
     </>

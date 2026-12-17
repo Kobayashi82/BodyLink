@@ -63,7 +63,7 @@ pub struct App {
 #[serde(rename_all = "camelCase")]
 struct Vivo {
     real: Option<Pad>,
-    /// De dónde sale: «Stadia» (leído directamente) o «XInput 2».
+    /// Cuál es: «Stadia» (leído directamente) o «Xbox» (por XInput).
     fuente: Option<String>,
     virtual_pad: Pad,
     virtual_slot: Option<u32>,
@@ -96,6 +96,7 @@ fn bucle(handle: AppHandle) {
     let mut cara = bandeja::Cara::Parado;
     let mut jugando = false;
     let mut puerta = Gate::Off;
+    let mut f11 = false;
     let mut vibra_hasta = 0;
     // Las que faltan por empezar, y desde cuándo puede la siguiente.
     let (mut faltan, mut siguiente) = (0u8, 0i64);
@@ -124,6 +125,12 @@ fn bucle(handle: AppHandle) {
         let game = app.juego.ultimo();
         let simulada = app.sim.lock().unwrap().is_some();
         let activo = abierto.is_some() || c.any_game || simulada;
+        let pulsado = app.abierto.f11();
+        if pulsado && !f11 {
+            let h = handle.clone();
+            std::thread::spawn(move || panel::cambia(&h, !panel::abierto(&h)));
+        }
+        f11 = pulsado;
         let antes = puerta;
         puerta = puerta.step(activo, belt, app.enlace.lock().unwrap().guiada);
         if puerta != antes {
@@ -145,7 +152,7 @@ fn bucle(handle: AppHandle) {
             m.seen = andando;
             m.step(now, real.map(|r| r.1), suya, game, &c)
         };
-        app.juego.pon_tope(out.character);
+        app.juego.pon(out.character, c.tilt.meters);
         if abierto.is_some() != jugando {
             jugando = !jugando;
             if jugando && c.hide_in_game {
@@ -216,7 +223,7 @@ fn bucle(handle: AppHandle) {
         {
             let mut v = app.vivo.lock().unwrap();
             v.real = real.map(|r| r.1);
-            v.fuente = real.map(|r| r.0.map_or("Stadia, leído directamente".to_string(), |i| format!("XInput {}", i + 1)));
+            v.fuente = real.map(|r| if r.0.is_none() { "Stadia".to_string() } else { "Xbox".to_string() });
             v.virtual_pad = out.pad;
             v.virtual_slot = slot_virtual;
             v.virtual_error = error;
@@ -273,11 +280,12 @@ fn guarda_config(app: tauri::State<App>, config: Config) -> Result<Config, Strin
     Ok(c)
 }
 
-/// Los juegos conocidos, con los ajustes que usa cada uno.
+/// Los juegos conocidos y, al final, los demás (`""`): los ajustes que usa cada uno, si ha cambiado algo, y sus predeterminados.
 #[tauri::command]
 fn juegos(app: tauri::State<App>) -> Value {
     let c = app.config.lock().unwrap();
-    GAMES.iter().map(|(id, name, _, who)| json!({ "id": id, "name": name, "who": who, "own": c.games.contains_key(*id), "tuning": c.tuning(id) })).collect()
+    let juegos = GAMES.iter().map(|(id, name, _, who)| (*id, *name, *who)).chain([("", "Los demás juegos", "El personaje")]);
+    juegos.map(|(id, name, who)| json!({ "id": id, "name": name, "who": who, "changed": c.changed(id), "tuning": c.tuning(id), "base": c.base(id), "factory": c.defaults.contains_key(id).then(|| c.factory(id)) })).collect()
 }
 
 #[tauri::command]

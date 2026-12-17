@@ -105,22 +105,24 @@ Pantallas:
 
 Con el estilo y los dos temas de K-Fitness (Piscina y Pabellón) desde el 17-12-2026: cabecera de iconos, bloques de color y
 tooltips. El muñeco 3D es el suyo (`ui/src/figura`, copiado sin cambios: se retoca en K-Fitness y se vuelve a copiar).
-**Pausa** está siempre en la cabecera.
+**Pausa** sale en la cabecera cuando hay juego y la cinta está conectada.
 
 - **Inicio**: un bloque grande con lo que pasa ahora, con el color de cada situación (los mismos que el panel) y el muñeco
   andando a la velocidad y con la cuesta de la cinta; las conexiones (K-Fitness, cinta, cámara, mando, mando virtual y
   HidHide), un icono cada una, verde, naranja (hace falta para jugar), rojo (hace falta ya) o apagado (ahora no cuenta), con
   su tooltip; a qué velocidad anda, trota y esprinta el personaje; la sesión, y lo que cuenta el juego.
-- **Juegos**: lo que cambia de uno a otro, y lo general para los demás.
-- **Probar**, sin juego: los dos mandos dibujados en directo (el real y el virtual) con la velocidad de la cinta encima, y
-  un modo **sin cinta**, con una simulada que tarda lo mismo que la de verdad, para probar desde la silla.
+- **Juegos**: lo que cambia de uno a otro: las velocidades, cómo se esprinta y las cuestas (intensidad, metros de terreno que
+  se miran, cuánto tienen que durar, tiempo entre cambios y cambio mínimo). Cada juego va por su cuenta. Se pueden restaurar
+  sus predeterminados, convertir los ajustes de ahora en predeterminados y volver a los de fábrica.
+- **Mando**: el real y el virtual dibujados en directo, con la velocidad de la cinta encima, y una cinta **simulada** que
+  tarda lo mismo que la de verdad, para probar desde la silla sin juego.
 - **Ajustes**: Aspecto (el tema), Cinta (los límites propios y cómo responde; K-Fitness solo recorta a lo que da la cinta),
-  Mando (qué botón hace cada cosa), Panel y Programa.
+  Botones, Panel y Programa.
 
-- **Panel**, a pantalla completa en la otra pantalla, para verlo desde la cinta: qué está pasando entre la cinta y el juego
-  (en grande y con color), velocidad, inclinación, recorrido, tiempo, las dos gráficas de la sesión y lo que cuente el juego
-  (velocidad del personaje, aguante). Uno solo para todos los juegos, con el nombre de cada uno y de su personaje. La sesión
-  empieza al abrir un juego; cerrarlo y volver a abrirlo en menos de 10 minutos no la corta. No le quita el foco al juego.
+- **Panel**, a pantalla completa en la otra pantalla, para verlo desde la cinta: lo que pasa ahora, muy grande, con su color y
+  el muñeco andando; la inclinación, el personaje y su aguante, la sesión y sus dos gráficas. F11 lo abre y lo cierra, con el
+  juego o BodyLink delante. Uno solo para todos los juegos. La sesión empieza al abrir un juego; cerrarlo y volver a abrirlo
+  en menos de 10 minutos no la corta. No le quita el foco al juego.
 
 ### Andar y correr: el stick izquierdo es el acelerador de la cinta, y el juego la sigue
 
@@ -163,7 +165,7 @@ El mando pide y la cinta decide cuándo: el personaje va a la velocidad de las p
   un tercio en 1 segundo y lleno en 6. Por eso se suelta en cuanto se agota.
 - **Sin juego, BodyLink no toca la cinta** (decidido el 15-12-2026): el mando no la arranca ni la mueve, y el panel no se
   abre. Al cerrar el juego, la para si la estaba llevando, y cierra el panel. Para juegos que no conoce hay una opción en
-  Ajustes. La cinta simulada de Probar sí funciona sin juego.
+  Ajustes. La cinta simulada de Mando sí funciona sin juego.
 - **Los botones de la propia cinta** también valen: la velocidad que pongan pasa a ser la pedida.
 - **La regla**: el personaje va con la cinta, al acelerar y al frenar. La cinta marca la velocidad pedida al instante, así
   que la de verdad se calcula: acelera y frena 0,8 km/h por segundo (medido por el usuario: del mínimo a 5 y al revés, unos 5 segundos); se ajusta en

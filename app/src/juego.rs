@@ -30,6 +30,8 @@ const PULSO: i64 = 500;
 struct Estado {
     ultimo: Option<Game>,
     tope: Option<f64>,
+    /// En cuántos metros mirar la cuesta.
+    metros: Option<f64>,
 }
 
 #[derive(Clone, Default)]
@@ -69,9 +71,18 @@ impl Juego {
         self.0.lock().unwrap().ultimo.filter(|g| ahora() - g.at < CALLADO)
     }
 
-    /// El tope de velocidad del personaje (km/h), o `None` para dejarle como es.
-    pub fn pon_tope(&self, kmh: Option<f64>) {
-        self.0.lock().unwrap().tope = kmh;
+    /// El tope de velocidad del personaje (km/h), o `None` para dejarle como es, y en cuántos metros mirar la cuesta.
+    pub fn pon(&self, kmh: Option<f64>, metros: f64) {
+        let mut e = self.0.lock().unwrap();
+        (e.tope, e.metros) = (kmh, Some(metros));
+    }
+
+    fn lee(&self, lector: &mut Reader, linea: &str) -> Option<Game> {
+        let mut e = self.0.lock().unwrap();
+        lector.meters = e.metros;
+        let g = lector.line(linea, ahora())?;
+        e.ultimo = Some(g);
+        Some(g)
     }
 
     /// Los Death Stranding: cuatro veces por segundo, de su memoria. Solo con la compilación para la que se conocen las
@@ -114,8 +125,7 @@ impl Juego {
                 let h = s.rumbo.map_or(String::new(), |h| format!(" h={h:.0}"));
                 let a = s.aguante.map_or(String::new(), |a| format!(" s={:.1}", a * 100.0));
                 let linea = format!("[BodyLink] pos {x:.2} {y:.2} {z:.2} c=0 d=0 m={}{h}{a} t={:.3}", s.vehiculo as u8, desde.elapsed().as_secs_f64());
-                if let Some(g) = lector.line(&linea, ahora()) {
-                    self.0.lock().unwrap().ultimo = Some(g);
+                if let Some(g) = self.lee(&mut lector, &linea) {
                     apunta(&mut log, &format!("{linea} v={:.1}", g.speed));
                 }
             }
@@ -143,9 +153,7 @@ impl Juego {
                     lector = Reader::default();
                 }
                 quien = Some(de);
-                if let Some(g) = lector.line(&String::from_utf8_lossy(&buf[..n]), ahora()) {
-                    self.0.lock().unwrap().ultimo = Some(g);
-                }
+                self.lee(&mut lector, &String::from_utf8_lossy(&buf[..n]));
                 dicho = None;
             }
             let Some(de) = quien.filter(|_| self.ultimo().is_some()) else { continue };
@@ -205,8 +213,8 @@ impl Juego {
             let mut media = None;
             for l in texto.lines() {
                 media = (l.contains("[BodyLink] pos") && !l.contains(" t=")).then(|| l.to_string());
-                if media.is_none() && let Some(g) = lector.line(l, ahora()) {
-                    self.0.lock().unwrap().ultimo = Some(g);
+                if media.is_none() {
+                    self.lee(&mut lector, l);
                 }
             }
             resto = media.unwrap_or_default().into_bytes();

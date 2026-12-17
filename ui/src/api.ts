@@ -16,10 +16,13 @@ export type Estado = {
 export type Oculto = { instalado: boolean; activo: boolean; permitido: boolean; mando: boolean };
 export type Punto = { t: number; speed: number; incline: number };
 export type Sesion = { total: { seconds: number; meters: number; climbed: number; top: number }; points: Punto[] };
-export type Tuning = { trotAt: number; sprintAt: number; stickWalk: number; sprint: string; sprintStyle: "hold" | "toggle" | "tap" };
-export type JuegoConocido = { id: string; name: string; who: string; own: boolean; tuning: Tuning };
+export type Tuning = { trotAt: number; sprintAt: number; stickWalk: number; sprint: string; sprintStyle: "hold" | "toggle" | "tap"; tilt: Cuestas };
+/** Cómo sigue la cinta las cuestas: qué parte (0 a 1), en cuántos metros se miran, segundos entre cambios, puntos de diferencia y segundos que se mantienen. */
+export type Cuestas = { part: number; meters: number; every: number; step: number; hold: number };
+/** `changed`: no tiene los predeterminados (`base`). `factory`: los de fábrica, si los predeterminados los ha puesto el usuario. El de `id` vacío, los que no se conocen. */
+export type JuegoConocido = { id: string; name: string; who: string; changed: boolean; tuning: Tuning; base: Tuning; factory: Tuning | null };
 export type Config = {
-  run: number; maxSpeed: number; maxIncline: number; slope: boolean; rest: boolean; slopePart: number; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number; beep: boolean; startHidden: boolean; closeHides: boolean; hideInGame: boolean; anyGame: boolean; camera: boolean; panelScreen: string; panelInGame: boolean; games: Record<string, Tuning>;
+  run: number; maxSpeed: number; maxIncline: number; slope: boolean; rest: boolean; tilt: Cuestas; sprintAt: number; trotAt: number; stickWalk: number; step: number; throttle: number; beltRate: number; brakeRate: number; beep: boolean; startHidden: boolean; closeHides: boolean; hideInGame: boolean; anyGame: boolean; camera: boolean; panelScreen: string; panelInGame: boolean; games: Record<string, Tuning>; defaults: Record<string, Tuning>;
   buttons: { run: string; pause: string; hands: string; dpadSpeed: boolean; sprint: string; sprintStyle: "hold" | "toggle" | "tap" };
 };
 
@@ -27,7 +30,7 @@ export type Config = {
 export const B = { UP: 0x1, DOWN: 0x2, LEFT: 0x4, RIGHT: 0x8, MENU: 0x10, VIEW: 0x20, L3: 0x40, R3: 0x80, LB: 0x100, RB: 0x200, GUIDE: 0x400, A: 0x1000, B: 0x2000, X: 0x4000, Y: 0x8000, ASSIST: 0x10000, CAPTURE: 0x20000 };
 export const NOMBRES = ["A", "B", "X", "Y", "LB", "RB", "View", "Menu", "L3", "R3", "Arriba", "Abajo", "Izquierda", "Derecha", "Stadia", "Asistente", "Captura"];
 
-export const FASES: Record<Fase, string> = { idle: "Parada", countdown: "Cuenta atrás", running: "En marcha", stopping: "Frenando", paused: "En pausa", fault: "Llave quitada o avería" };
+export const FASES: Record<Fase, string> = { idle: "Parada", countdown: "Cuenta atrás", running: "En marcha", stopping: "Frenando", paused: "En pausa", fault: "Falta la llave" };
 
 export const num = (n: number, d = 1) => n.toFixed(d).replace(".", ",");
 

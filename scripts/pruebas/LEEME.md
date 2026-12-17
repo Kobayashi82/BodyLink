@@ -2,7 +2,7 @@
 
 ## La ventana, con datos inventados
 
-`node scripts/pruebas/pantallas.mjs <carpeta>` (antes, en `ui`, `npm run build`): captura Inicio, Juegos, Probar, Ajustes y el
+`node scripts/pruebas/pantallas.mjs <carpeta>` (antes, en `ui`, `npm run build`): captura Inicio, Juegos, Mando, Ajustes y el
 panel en muchas situaciones y en los dos temas, sin abrir BodyLink ni tocar sus ajustes; avisa de textos que no se leen o no
 caben, y comprueba qué orden manda cada botón. Pasarlo después de tocar `ui`.
 

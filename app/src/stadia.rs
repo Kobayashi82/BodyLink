@@ -51,9 +51,14 @@ impl Stadia {
         let Ok(mut api) = HidApi::new() else { return };
         loop {
             let _ = api.refresh_devices();
-            let d = api.device_list().find(|d| d.vendor_id() == VID && d.product_id() == PID).and_then(|d| d.open_device(&api).ok());
+            let d = api.device_list().find(|d| d.vendor_id() == VID && d.product_id() == PID).and_then(|d| Some((d.open_device(&api).ok()?, d.path().to_string_lossy().to_string())));
             match d {
-                Some(d) => self.lee(&d),
+                Some((d, ruta)) => {
+                    // Aparte: tarda, y el mando no espera.
+                    std::thread::spawn(move || crate::hidhide::esconde(&ruta));
+                    self.lee(&d);
+                    crate::hidhide::desconectado();
+                }
                 None => std::thread::sleep(BUSCA),
             }
             self.0.lock().unwrap().pad = None;

@@ -10,7 +10,7 @@ export function Interruptor({ nombre, texto, on, cambia }: { nombre: string; tex
   return <Fila nombre={nombre} texto={texto}><button className="go b" role="switch" aria-checked={on} aria-label={nombre} onClick={cambia}>{on ? "Activado" : "Desactivado"}</button></Fila>;
 }
 
-export function Paso({ nombre, texto, valor, de, unidad, d = 1, pon }: { nombre: string; texto: string; valor: number; de: number; unidad: string; d?: number; pon: (v: number) => void }) {
+export function Paso({ nombre, texto, valor, de, unidad, d = 1, pon }: { nombre: string; texto?: string; valor: number; de: number; unidad: string; d?: number; pon: (v: number) => void }) {
   return (
     <Fila nombre={nombre} texto={texto}>
       <span className="paso">

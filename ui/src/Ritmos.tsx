@@ -16,7 +16,7 @@ export default function Ritmos({ c, t, va }: { c: Config; t: Pick<Tuning, "trotA
     <div className="ritmos" role="img" aria-label={dice}>
       <div className="ritmos-barra">
         {tramos.map(([id, n, a, b]) => (
-          <i key={id} className={`r-${id}`} style={{ width: `${pct(b) - pct(a)}%` }} title={id === "tope" ? `Hasta ${num(max)} km/h, el máximo de Ajustes: el personaje ya va a tope` : `${n}: de ${num(a)} a ${num(b)} km/h`}>{n}</i>
+          <i key={id} className={`r-${id} ${va !== undefined && va >= a && (va < b || id === tramos.at(-1)![0]) ? "aqui" : ""}`} style={{ width: `${pct(b) - pct(a)}%` }} title={id === "tope" ? `Hasta ${num(max)} km/h, el máximo de Ajustes: el personaje ya va a tope` : `${n}: de ${num(a)} a ${num(b)} km/h`}>{n}</i>
         ))}
         {va !== undefined && <u style={{ left: `${pct(va)}%` }} />}
       </div>

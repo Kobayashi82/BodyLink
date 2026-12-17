@@ -6,7 +6,8 @@ export const ICONOS = {
   inicio: <path d="M4 11l8-7 8 7v8.500a1 1 0 0 1-1 1h-4.500V14h-5v6.500H5a1 1 0 0 1-1-1z" />,
   mando: <><path d={MANDO} /><path d="M6.500 10.500h3M8 9v3" /><path d="M15.500 9.500h.01M17.500 11.500h.01" strokeWidth="2.600" /></>,
   virtual: <><path d={MANDO} strokeDasharray="2.600 2.800" /><path d="M6.500 10.500h3M8 9v3" /><path d="M15.500 9.500h.01M17.500 11.500h.01" strokeWidth="2.600" /></>,
-  probar: <path d="M9 3h6M10 3v6l-5.200 8.800A2 2 0 0 0 6.500 21h11a2 2 0 0 0 1.700-3.200L14 9V3M7.600 14.500h8.800" />,
+  // Una palanca de recreativa.
+  juegos: <><path d="M5.500 15.500h13a2 2 0 0 1 2 2v1a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-1a2 2 0 0 1 2-2zM12 15.500V9.500" /><circle cx="12" cy="6.300" r="3.200" /><path d="M16.500 12.800h2" /></>,
   ajustes: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2.300" /><circle cx="9" cy="17" r="2.300" /></>,
   panel: <><rect x="3" y="4.500" width="18" height="12" rx="2" /><path d="M8.500 20.500h7M12 16.500v4" /></>,
   kfitness: <path d="M7 12h10M6 6.500v11M3 9v6M18 6.500v11M21 9v6" />,

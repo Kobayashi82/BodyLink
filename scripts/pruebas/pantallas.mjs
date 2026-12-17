@@ -26,15 +26,16 @@ const raiz = `http://127.0.0.1:${web.address().port}/`;
 const pad = (x = {}) => ({ buttons: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0, ...x });
 const belt = (phase, speed = 0, incline = 0) => ({ phase, speed, incline, meters: 1840, seconds: 1500, at: 1 });
 const estado = (x = {}) => ({
-  vivo: { real: pad(), fuente: "Stadia, leído directamente", virtualPad: pad(), virtualSlot: 0, virtualError: null, belt: belt("idle"), nota: null, ordenes: [], game: null, abierto: null, activo: false, ...x.vivo },
+  vivo: { real: pad(), fuente: "Stadia", virtualPad: pad(), virtualSlot: 0, virtualError: null, belt: belt("idle"), nota: null, ordenes: [], game: null, abierto: null, activo: false, ...x.vivo },
   enlace: { kfitness: true, cinta: true, guiada: false, belt: null, error: null, ...x.enlace },
   motor: { mode: "walk", paused: false, target: 0, standing: false, free: false, hands: false, fleeing: false, tired: false, locked: false, sprinting: false, real: 0, seen: true, ...x.motor },
   sim: !!x.sim,
 });
 const juego = (x = {}) => ({ combat: false, dialog: false, mounted: false, speed: 6.6, height: 0, slope: 9, stamina: 0.82, at: 1, ...x });
-const tuning = (x = {}) => ({ trotAt: 3.15, sprintAt: 5.92, stickWalk: 0.55, sprint: "L3", sprintStyle: "hold", ...x });
-const JUEGOS = [["kcd2", "Kingdom Come: Deliverance II", "Henry", false], ["rdr2", "Red Dead Redemption 2", "Arthur", true], ["ds", "Death Stranding", "Sam", false], ["ds2", "Death Stranding 2", "Sam", false]].map(([id, name, who, own]) => ({ id, name, who, own, tuning: tuning(id === "rdr2" ? { sprint: "A", sprintStyle: "tap" } : {}) }));
-const CONFIG = { run: 8, maxSpeed: 8.5, maxIncline: 15, slope: true, rest: true, slopePart: 0.33, sprintAt: 5.92, trotAt: 3.15, stickWalk: 0.55, step: 0.5, throttle: 1, beltRate: 0.8, brakeRate: 0.8, beep: true, startHidden: false, closeHides: true, hideInGame: false, anyGame: false, camera: true, panelScreen: "", panelInGame: false, games: { rdr2: JUEGOS[1].tuning }, buttons: { run: "L3", pause: "Stadia", hands: "Asistente", dpadSpeed: false, sprint: "L3", sprintStyle: "hold" } };
+const TILT = { part: 0.33, meters: 10, every: 20, step: 2, hold: 4 };
+const tuning = (x = {}) => ({ trotAt: 3.15, sprintAt: 5.92, stickWalk: 0.55, sprint: "L3", sprintStyle: "hold", tilt: TILT, ...x });
+const JUEGOS = [["kcd2", "Kingdom Come: Deliverance II", "Henry", false], ["rdr2", "Red Dead Redemption 2", "Arthur", true], ["ds", "Death Stranding", "Sam", false], ["ds2", "Death Stranding 2", "Sam", false], ["", "Los demás juegos", "El personaje", false]].map(([id, name, who, changed]) => ({ id, name, who, changed, tuning: tuning(id === "rdr2" ? { sprint: "A", sprintStyle: "tap" } : {}), base: tuning({ stickWalk: 0.4 }), factory: id === "ds2" ? tuning({ stickWalk: 0.3 }) : null }));
+const CONFIG = { run: 8, maxSpeed: 8.5, maxIncline: 15, slope: true, rest: true, tilt: TILT, sprintAt: 5.92, trotAt: 3.15, stickWalk: 0.55, step: 0.5, throttle: 1, beltRate: 0.8, brakeRate: 0.8, beep: true, startHidden: false, closeHides: true, hideInGame: false, anyGame: false, camera: true, panelScreen: "", panelInGame: false, games: { rdr2: JUEGOS[1].tuning }, defaults: { ds2: tuning() }, buttons: { run: "L3", pause: "Stadia", hands: "Asistente", dpadSpeed: false, sprint: "L3", sprintStyle: "hold" } };
 const puntos = Array.from({ length: 300 }, (_, i) => ({ t: (i + 1) * 5, speed: 3 + 2 * Math.sin(i / 20) + (i > 150 && i < 200 ? 2.5 : 0), incline: Math.max(0, Math.round(5 * Math.sin(i / 35))) }));
 const BASE = { config: CONFIG, juegos: JUEGOS, sesion: { total: { seconds: 0, meters: 0, climbed: 0, top: 0 }, points: [] }, oculto: { instalado: true, activo: true, permitido: true, mando: true }, pantallas: [{ id: "a", nombre: "1: 2560 × 1440 (principal)" }, { id: "b", nombre: "2: 1920 × 1080" }], con_windows: false };
 const ANDADA = { total: { seconds: 1500, meters: 1840, climbed: 31, top: 7.5 }, points: puntos };
@@ -54,13 +55,14 @@ const CASOS = [
   ["inicio-pausa", "", estado({ vivo: { ...kcd, belt: belt("paused"), nota: "La cinta está en pausa." }, motor: { paused: true } })],
   ["inicio-estrecha", "", andando, { sesion: ANDADA, ancho: 760 }],
   ["juegos", "juegos", estado()],
-  ["juegos-abierto", "juegos", andando, { pulsa: `document.querySelectorAll(".combo-boton")[1].click()` }],
+  ["juegos-abierto", "juegos", andando, { pulsa: `document.querySelectorAll(".combo-boton")[0].click()` }],
   ["juegos-propio", "juegos", estado(), { pulsa: clic("Red Dead") }],
+  ["juegos-fabrica", "juegos", estado(), { pulsa: clic("Death Stranding 2") }],
   ["juegos-estrecha", "juegos", estado(), { ancho: 760 }],
-  ["probar", "probar", estado({ vivo: { real: null, belt: null }, enlace: { cinta: false } })],
-  ["probar-simulada", "probar", estado({ sim: true, vivo: { activo: true, real: pad({ ly: 26000, buttons: 0x1140, lt: 160 }), virtualPad: pad({ ly: 32767, buttons: 0x1040 }), belt: belt("running", 6.4, 2), ordenes: ["6,4 km/h, 2 %", "Arrancar"] }, motor: { mode: "run", sprinting: true, real: 6.4, target: 6.4 } }), { raton: ".en-cinta .accion" }],
-  ["probar-estrecha", "probar", estado({ sim: true, vivo: { activo: true, belt: belt("running", 6.4, 2) } }), { ancho: 760 }],
-  ...["Aspecto", "Cinta", "Mando", "Panel", "Programa"].map((t) => [`ajustes-${t.toLowerCase()}`, "ajustes", estado(), { pulsa: clic(t) + (t === "Mando" || t === "Panel" ? `;setTimeout(() => document.querySelector(".combo-boton").click(), 100)` : "") }]),
+  ["mando", "mando", estado({ vivo: { real: null, belt: null }, enlace: { cinta: false } })],
+  ["mando-simulada", "mando", estado({ sim: true, vivo: { activo: true, real: pad({ ly: 26000, buttons: 0x1140, lt: 160 }), virtualPad: pad({ ly: 32767, buttons: 0x1040 }), belt: belt("running", 6.4, 2), ordenes: ["6,4 km/h, 2 %", "Arrancar"] }, motor: { mode: "run", sprinting: true, real: 6.4, target: 6.4 } }), { raton: ".en-cinta .accion" }],
+  ["mando-estrecha", "mando", estado({ sim: true, vivo: { activo: true, belt: belt("running", 6.4, 2) } }), { ancho: 760 }],
+  ...["Aspecto", "Cinta", "Botones", "Panel", "Programa"].map((t) => [`ajustes-${t.toLowerCase()}`, "ajustes", estado(), { pulsa: clic(t) + (t === "Botones" || t === "Panel" ? `;setTimeout(() => document.querySelector(".combo-boton").click(), 100)` : "") }]),
   ["ajustes-estrecha", "ajustes", estado(), { ancho: 760 }],
   ["panel-andando", "panel", andando, { sesion: ANDADA, ancho: 1920, alto: 1080 }],
   ["panel-cansado", "panel", estado({ vivo: { ...kcd, belt: belt("running", 5.8, 5), game: juego({ stamina: 0.04 }) }, motor: { target: 5.8, real: 6.6, tired: true } }), { sesion: ANDADA, ancho: 1920, alto: 1080 }],
@@ -155,17 +157,20 @@ const jugando = estado({ vivo: { ...kcd, belt: belt("running", 4) } });
 const elige = (n, t) => `(async () => { document.querySelector('.combo-boton[aria-label="${n}"]').click(); await new Promise((r) => setTimeout(r, 100)); [...document.querySelectorAll("[role=option]")].find((x) => x.textContent === "${t}").click(); })()`;
 const ORDENES = [
   ["pausa", "", jugando, clic("Pausa"), "pausa", (a) => a.on === true],
-  ["seguir", "", estado({ vivo: { ...kcd }, motor: { paused: true } }), clic("En pausa"), "pausa", (a) => a.on === false],
-  ["panel", "", jugando, `document.querySelector('.engrane[aria-label=Panel]').click()`, "panel", (a) => a.on === true],
-  ["panel sin juego", "", estado(), `document.querySelector('.engrane[aria-label=Panel]').click()`, null],
-  ["simular", "probar", estado(), clic("Una simulada"), "simula", (a) => a.on === true],
-  ["arrancar la simulada", "probar", estado({ sim: true }), et("Arrancar"), "boton_sim", (a) => a.cual === "arrancar"],
+  ["seguir", "", estado({ vivo: { ...kcd }, motor: { paused: true } }), clic("Seguir"), "pausa", (a) => a.on === false],
+  ["panel", "", jugando, et("Panel"), "panel", (a) => a.on === true],
+  ["sin cinta no hay pausa", "", estado({ vivo: { ...kcd, belt: null }, motor: { paused: true } }), `if ([...document.querySelectorAll("button")].some((b) => /Pausa|Seguir/.test(b.textContent + b.ariaLabel))) throw new Error("hay botón")`, null],
+  ["simular", "mando", estado(), clic("Una simulada"), "simula", (a) => a.on === true],
+  ["arrancar la simulada", "mando", estado({ sim: true }), et("Arrancar"), "boton_sim", (a) => a.cual === "arrancar"],
   ["cámara", "ajustes", estado(), sw("Usar la cámara de la cinta"), "guarda_config", (a) => a.config.camera === false && a.config.run === 8],
   ["a tope, en proporción", "ajustes", estado(), et("Menos: A tope"), "guarda_config", (a) => a.config.run === 7.9 && a.config.trotAt === 3.12 && a.config.games.rdr2.trotAt === 3.12],
-  ["botón de parar", "ajustes", estado(), `${clic("Mando")}; setTimeout(() => ${elige("Parar", "View")}, 100)`, "guarda_config", (a) => a.config.buttons.pause === "View" && a.config.buttons.run === "L3"],
-  ["trotar en general", "juegos", estado(), et("Más: Trotar"), "guarda_config", (a) => a.config.trotAt === 3.25 && !a.config.games.kcd2],
+  ["botón de parar", "ajustes", estado(), `${clic("Botones")}; setTimeout(() => ${elige("Parar", "View")}, 100)`, "guarda_config", (a) => a.config.buttons.pause === "View" && a.config.buttons.run === "L3"],
+  ["trotar en los demás", "juegos", estado(), `${clic("Los demás")}; setTimeout(() => ${et("Más: Trotar")}, 100)`, "guarda_config", (a) => a.config.trotAt === 3.25 && !a.config.games.kcd2],
   ["trotar en un juego", "juegos", jugando, et("Más: Trotar"), "guarda_config", (a) => a.config.trotAt === 3.15 && a.config.games.kcd2.trotAt === 3.25],
-  ["quitar lo mío", "juegos", estado({ vivo: { abierto: "rdr2", activo: true } }), clic("Volver a los"), "guarda_config", (a) => !a.config.games.rdr2],
+  ["cuestas en un juego", "juegos", jugando, et("Más: Intensidad"), "guarda_config", (a) => a.config.games.kcd2.tilt.part === 0.38 && a.config.tilt.part === 0.33],
+  ["restaurar", "juegos", estado({ vivo: { abierto: "rdr2", activo: true } }), clic("Restaurar"), "guarda_config", (a) => !a.config.games.rdr2 && a.config.defaults.ds2],
+  ["hacer predeterminado", "juegos", estado({ vivo: { abierto: "rdr2", activo: true } }), clic("Convertir"), "guarda_config", (a) => !a.config.games.rdr2 && a.config.defaults.rdr2.sprint === "A"],
+  ["de fábrica", "juegos", estado({ vivo: { abierto: "ds2", activo: true } }), clic("Volver a los"), "guarda_config", (a) => !a.config.defaults.ds2],
 ];
 if (!filtro) for (const [n, ruta, e, pulsa, orden, vale] of ORDENES) {
   await cdp("Page.removeScriptToEvaluateOnNewDocument", { identifier: guion });
@@ -175,6 +180,7 @@ if (!filtro) for (const [n, ruta, e, pulsa, orden, vale] of ORDENES) {
   await espera(900);
   await ev(pulsa);
   await espera(400);
+  if ((await cdp("Runtime.evaluate", { expression: orden ? "0" : pulsa })).result.exceptionDetails) fallos.push("el botón no debería estar");
   const l = (await ev("window.ordenes")) ?? [];
   const bien = !fallos.splice(0).length && (orden ? l.length === 1 && l[0][0] === orden && vale(l[0][1]) : !l.length);
   if (!bien) mal++;

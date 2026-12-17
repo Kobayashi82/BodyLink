@@ -9,7 +9,7 @@ use serde::Serialize;
 
 /// La velocidad se mira en este rato (segundos).
 const WINDOW: f64 = 0.9;
-/// La cuesta se mira en estos últimos metros de camino: un bache no la cambia.
+/// La cuesta se mira en los últimos metros de camino, para que un bache no la cambie: estos, si no se pide otra cosa.
 const SLOPE: f64 = 10.0;
 /// Quieto cuenta hacia dónde mira, pero solo si lleva este rato (segundos) mirando ahí, grado arriba o abajo: echar un
 /// vistazo no mueve la cinta.
@@ -37,6 +37,8 @@ pub struct Game {
 
 #[derive(Debug, Default)]
 pub struct Reader {
+    /// En cuántos metros mirar la cuesta, si no son los de siempre.
+    pub meters: Option<f64>,
     last: VecDeque<(f64, f64, f64)>,
     /// Metros andados, posición y altura, para la cuesta.
     road: VecDeque<(f64, [f64; 3])>,
@@ -103,7 +105,8 @@ impl Reader {
         if self.road.back().is_none_or(|r| self.way - r.0 > 0.2) {
             self.road.push_back((self.way, [x, y, z]));
         }
-        while self.road.len() > 2 && self.way - self.road[1].0 >= SLOPE {
+        let slope = self.meters.unwrap_or(SLOPE);
+        while self.road.len() > 2 && self.way - self.road[1].0 >= slope {
             self.road.pop_front();
         }
         if let Some(h) = look
@@ -125,7 +128,7 @@ impl Reader {
             self.way_to = Some((h.to_radians().cos(), h.to_radians().sin()));
         }
         // Con menos de media distancia aún no se sabe.
-        if self.way - self.road[0].0 >= SLOPE / 2.0 && let Some((hx, hy)) = self.way_to {
+        if self.way - self.road[0].0 >= slope / 2.0 && let Some((hx, hy)) = self.way_to {
             let (gx, gy) = self.ground();
             g.slope = (gx * hx + gy * hy) * 100.0;
         }

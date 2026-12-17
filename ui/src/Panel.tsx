@@ -1,12 +1,15 @@
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { invoke, type JuegoConocido, num, type Punto, type Sesion, useEstado } from "./api";
+import { type Config, invoke, type JuegoConocido, num, type Punto, type Sesion, useEstado } from "./api";
+import Figura from "./Figura";
+import Ritmos from "./Ritmos";
 import { reloj, situacion } from "./situacion";
 
-/** Lo que se ve desde la cinta, a un par de metros: pocas cosas y grandes. */
+/** Lo que se ve desde la cinta, a un par de metros: lo que pasa ahora, muy grande, y la sesión. */
 export default function Panel() {
   const e = useEstado(250);
   const [s, setS] = useState<Sesion>();
   const [juegos, setJuegos] = useState<JuegoConocido[]>([]);
+  const [c, setC] = useState<Config>();
   const [raton, setRaton] = useState(false);
   const [seguro, setSeguro] = useState(false);
   const cierra = () => void invoke("panel", { on: false });
@@ -14,14 +17,16 @@ export default function Panel() {
     document.title = "BodyLink: panel";
     document.body.classList.add("en-panel");
     const lee = () => void invoke<Sesion>("sesion").then(setS, () => {});
+    // Los ajustes se pueden cambiar en la otra ventana con el panel abierto.
+    const ajustes = () => (void invoke<JuegoConocido[]>("juegos").then((l) => setJuegos(l ?? []), () => {}), void invoke<Config>("config").then(setC, () => {}));
     lee();
-    void invoke<JuegoConocido[]>("juegos").then((l) => setJuegos(l ?? []), () => {});
-    const t = setInterval(lee, 1000);
+    ajustes();
+    const t = setInterval(lee, 1000), u = setInterval(ajustes, 5000);
     const tecla = (x: KeyboardEvent) => x.key === "Escape" && cierra();
     addEventListener("keydown", tecla);
     let w: WakeLockSentinel | undefined;
     navigator.wakeLock?.request("screen").then((x) => (w = x), () => {});
-    return () => (clearInterval(t), removeEventListener("keydown", tecla), void w?.release());
+    return () => (clearInterval(t), clearInterval(u), removeEventListener("keydown", tecla), void w?.release());
   }, []);
   // Los botones, solo al mover el ratón.
   useEffect(() => {
@@ -42,43 +47,60 @@ export default function Panel() {
     document.documentElement.addEventListener("pointerleave", fuera);
     return () => (removeEventListener("pointermove", mueve), document.documentElement.removeEventListener("pointerleave", fuera), clearTimeout(t));
   }, []);
-  if (!e || !s) return null;
-  const b = e.vivo.belt;
-  const g = e.vivo.game;
+  if (!e || !s || !c) return null;
+  const b = e.vivo.belt, g = e.vivo.game;
   const marcha = b?.phase === "running";
   const va = marcha ? e.motor.real : b?.speed ?? 0;
   const x = situacion(e);
-  const j = juegos.find((y) => y.id === e.vivo.abierto);
+  const j = juegos.find((y) => y.id === (e.vivo.abierto ?? ""));
+  const cuesta = b?.incline ?? 0;
+  const cambia = marcha && Math.abs(e.motor.target - va) > 0.15;
   return (
     <div className={`panel ${raton ? "" : "sin-raton"}`}>
-      <section className={`p-estado ${x.clase}`} role="status"><strong>{x.titulo}</strong><span>{x.texto}</span>{j && <em>{j.name}</em>}</section>
-      <section className="p-cifra p-vel"><h2>Velocidad</h2><p><b>{num(va)}</b> km/h</p><span>{marcha && Math.abs(e.motor.target - va) > 0.15 ? `${e.motor.target > va ? "Subiendo" : "Bajando"} a ${num(e.motor.target)}` : " "}</span></section>
-      <section className="p-cifra p-inc"><h2>Inclinación</h2><p><b>{num(b?.incline ?? 0, 0)}</b> %</p><span>{g ? `En el juego, ${num(g.slope, 0)} %` : " "}</span></section>
-      <section className="p-cifra"><h2>Recorrido</h2><p><b>{num(s.total.meters / 1000, 2)}</b> km</p><span>{s.total.climbed >= 1 ? `${num(s.total.climbed, 0)} m de subida` : " "}</span></section>
-      <section className="p-cifra"><h2>Tiempo en la cinta</h2><p><b className={s.total.seconds >= 3600 ? "largo" : undefined}>{reloj(s.total.seconds)}</b></p><span>{s.total.seconds > 30 ? `${num(s.total.meters / s.total.seconds * 3.6)} km/h de media` : " "}</span></section>
+      <section className={`p-ahora e-${x.clase}`}>
+        <small>{e.vivo.abierto ? j?.name : e.sim ? "Cinta simulada" : "BodyLink"} · {new Date().toLocaleTimeString("es", { hour: "2-digit", minute: "2-digit" })}</small>
+        <strong role="status">{x.titulo}</strong>
+        <p className="p-pista">{x.texto || (cambia ? `${e.motor.target > va ? "Subiendo" : "Bajando"} a ${num(e.motor.target)} km/h` : "")}</p>
+        {b && <p className="p-va"><b className="num">{num(va)}</b> km/h</p>}
+        {b && <Ritmos c={c} t={j?.tuning ?? c} va={marcha ? va : undefined} />}
+        <Figura id={va >= 7 ? "correr" : "cinta"} vel={marcha ? va : 0} cuesta={cuesta} grande />
+      </section>
+      <section className="p-cuesta">
+        <h2>Inclinación</h2>
+        <p><b className="num">{num(cuesta, 0)}</b> %</p>
+        <span>{g ? (g.slope > -0.5 ? `En el juego, ${num(Math.max(0, g.slope), 0)} %` : `En el juego, bajada del ${num(-g.slope, 0)} %`) : ""}</span>
+        {/* La cuña sube con la cinta: al 15 %, lo más que da, del todo. */}
+        <svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden><path d={`M0 60L100 ${60 - Math.min(15, cuesta) * 3.5}V60Z`} /></svg>
+      </section>
+      <section className="p-quien">
+        <h2>{j?.id ? j.who : "El personaje"}</h2>
+        {g ? <>
+          <p><b className="num">{num(g.speed, 0)}</b> km/h</p>
+          {g.stamina !== null && (
+            <div className={`p-aguante ${e.motor.tired ? "agotado" : ""}`}>
+              <div><span>Aguante</span><b>{num(g.stamina * 100, 0)} %</b></div>
+              <div className="p-barra" role="meter" aria-label="Aguante" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(g.stamina * 100)}><i style={{ width: `${g.stamina * 100}%` }} /></div>
+            </div>
+          )}
+        </> : <span className="p-nada">{e.vivo.abierto ? "Esperando a la partida." : "Sin juego."}</span>}
+      </section>
+      <section className="p-sesion">
+        <div><h2>Recorrido</h2><p><b className="num">{num(s.total.meters / 1000, 2)}</b> km</p></div>
+        <div><h2>Tiempo</h2><p><b className="num">{reloj(s.total.seconds)}</b></p></div>
+        <dl>
+          <div><dt>Media</dt><dd>{s.total.seconds > 30 ? `${num((s.total.meters / s.total.seconds) * 3.6)} km/h` : "—"}</dd></div>
+          <div><dt>Máxima</dt><dd>{s.total.top ? `${num(s.total.top)} km/h` : "—"}</dd></div>
+          <div><dt>Subida</dt><dd>{num(s.total.climbed, 0)} m</dd></div>
+        </dl>
+      </section>
       <section className="p-graficas">
         <Grafica puntos={s.points} campo="speed" titulo="Velocidad" unidad="km/h" minimo={4} paso={2} d={1} />
         <Grafica puntos={s.points} campo="incline" titulo="Inclinación" unidad="%" minimo={6} paso={3} d={0} tiempos />
       </section>
-      <section className="p-juego">
-        <h2>{j?.who ?? "El personaje"}</h2>
-        {g ? (
-          <>
-            <p className="p-henry"><b>{num(g.speed, 0)}</b> km/h</p>
-            {g.stamina !== null && (
-              <div className={`p-aguante ${e.motor.tired ? "agotado" : ""}`}>
-                <div><span>Aguante</span><b>{num(g.stamina * 100, 0)} %</b></div>
-                <div className="p-barra" role="meter" aria-label="Aguante" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(g.stamina * 100)}><i style={{ width: `${g.stamina * 100}%` }} /></div>
-              </div>
-            )}
-          </>
-        ) : <p className="p-nada">{e.vivo.abierto ? "En un menú, o sin el mod." : "No hay ningún juego abierto."}</p>}
-        <div className="p-botones">
-          <button className="go b" onClick={() => (seguro ? (void invoke("sesion_nueva"), setSeguro(false)) : setSeguro(true))}>{seguro ? "¿Poner todo a cero?" : "Empezar de cero"}</button>
-          <button className="go" onClick={cierra}>Cerrar</button>
-        </div>
-        <dl><div><dt>Máxima tuya</dt><dd>{num(s.total.top)} km/h</dd></div></dl>
-      </section>
+      <div className="p-botones">
+        <button className="go b" onClick={() => (seguro ? (void invoke("sesion_nueva"), setSeguro(false)) : setSeguro(true))}>{seguro ? "¿Poner la sesión a cero?" : "Empezar de cero"}</button>
+        <button className="go" onClick={cierra}>Cerrar</button>
+      </div>
     </div>
   );
 }

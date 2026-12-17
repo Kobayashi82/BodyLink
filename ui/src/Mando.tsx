@@ -1,49 +1,61 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useId } from "react";
 import { B, type Pad } from "./api";
 
-/** Un mando de Xbox dibujado, con lo que tiene pulsado ahora. */
-export default function Mando({ p, titulo, pie }: { p: Pad | null; titulo: string; pie: string }) {
+type Sitio = [number, number];
+/** Dónde va cada cosa en cada mando. */
+const MODELOS: Record<"xbox" | "stadia", Record<"cruceta" | "letras" | "izq" | "der" | "guia" | "vista" | "menu", Sitio>> = {
+  xbox: { izq: [98, 112], der: [246, 166], cruceta: [154, 166], letras: [302, 112], guia: [200, 82], vista: [174, 112], menu: [226, 112] },
+  stadia: { izq: [146, 164], der: [254, 164], cruceta: [98, 112], letras: [302, 112], guia: [200, 164], vista: [166, 86], menu: [234, 86] },
+};
+const CUERPO = "M106 58C126 50 150 56 170 60H230C250 56 274 50 294 58C334 64 350 92 362 132C377 180 386 220 364 240C344 257 318 242 300 220C286 203 276 198 258 198H142C124 198 114 203 100 220C82 242 56 257 36 240C14 220 23 180 38 132C50 92 66 64 106 58Z";
+const GATILLO = "M72 60C70 26 84 8 110 6C136 4 152 16 156 50C130 40 96 44 72 60Z";
+
+/** Un mando dibujado, con lo que tiene pulsado ahora. */
+export default function Mando({ p, titulo, pie, modelo }: { p: Pad | null; titulo: string; pie: string; modelo: "xbox" | "stadia" }) {
+  const id = useId();
   const x = p ?? { buttons: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
+  const m = MODELOS[modelo];
   const on = (b: number) => (x.buttons & b ? "on" : "");
-  const stick = (cx: number, cy: number, sx: number, sy: number, b: number) => (
-    <g className={`stick ${on(b)}`}>
-      <circle cx={cx} cy={cy} r="26" className="hueco" />
-      <circle cx={cx + (sx / 32767) * 16} cy={cy - (sy / 32767) * 16} r="15" className="seta" />
+  const en = ([a, b]: Sitio) => `translate(${a} ${b})`;
+  const stick = (s: Sitio, sx: number, sy: number, b: number) => (
+    <g className={`stick ${on(b)}`} transform={en(s)}>
+      <circle r="27" className="aro" /><circle r="23" className="hueco" />
+      <g transform={`translate(${(sx / 32767) * 11} ${(-sy / 32767) * 11})`}><circle r="16" className="seta" /><circle r="10.500" className="hoyo" /></g>
     </g>
   );
-  const boton = (cx: number, cy: number, b: number, t: string, c: string) => (
-    <g className={`boton ${on(b)}`} style={{ "--c": c } as CSSProperties}>
-      <circle cx={cx} cy={cy} r="12" /><text x={cx} y={cy + 5}>{t}</text>
+  const letra = (dx: number, dy: number, b: number, t: string, c: string) => (
+    <g className={`letra ${on(b)}`} style={{ "--c": c } as CSSProperties} transform={`translate(${dx} ${dy})`}><circle r="12" /><text y="4.700">{t}</text></g>
+  );
+  // El derecho es el izquierdo en el espejo.
+  const lado = (espejo: boolean, nivel: number, b: number) => (
+    <g transform={espejo ? "translate(400 0) scale(-1 1)" : undefined}>
+      <clipPath id={`${id}${espejo}`}><path d={GATILLO} /></clipPath>
+      <path d={GATILLO} className="gatillo" />
+      <rect x="66" width="94" y={46 - (nivel / 255) * 42} height="60" clipPath={`url(#${id}${espejo})`} className="gatillo-lleno" opacity={nivel > 4 ? 1 : 0} />
+      <path d="M77 59C94 45 124 40 152 48" className="corte" />
+      <path d="M77 59C94 45 124 40 152 48" className={`hombro ${on(b)}`} />
     </g>
   );
   return (
     <figure className={`mando ${p ? "" : "sin"}`}>
       <figcaption><h2>{titulo}</h2><small>{pie}</small></figcaption>
-      <svg viewBox="0 0 400 260" role="img" aria-label={titulo}>
-        <rect x="64" y="8" width="70" height="14" rx="5" className="gatillo" />
-        <rect x="64" y="8" width={(x.lt / 255) * 70} height="14" rx="5" className="gatillo-lleno" />
-        <rect x="266" y="8" width="70" height="14" rx="5" className="gatillo" />
-        <rect x="266" y="8" width={(x.rt / 255) * 70} height="14" rx="5" className="gatillo-lleno" />
-        <rect x="60" y="30" width="80" height="16" rx="8" className={`hombro ${on(B.LB)}`} />
-        <rect x="260" y="30" width="80" height="16" rx="8" className={`hombro ${on(B.RB)}`} />
-        <path d="M70 60 Q200 40 330 60 Q385 70 392 150 Q398 235 340 245 Q300 250 270 200 L130 200 Q100 250 60 245 Q2 235 8 150 Q15 70 70 60Z" className="cuerpo" />
-        {stick(95, 110, x.lx, x.ly, B.L3)}
-        {stick(250, 170, x.rx, x.ry, B.R3)}
-        <g className="cruceta">
-          <rect x="140" y="150" width="18" height="18" className={on(B.UP)} />
-          <rect x="140" y="186" width="18" height="18" className={on(B.DOWN)} />
-          <rect x="122" y="168" width="18" height="18" className={on(B.LEFT)} />
-          <rect x="158" y="168" width="18" height="18" className={on(B.RIGHT)} />
+      <svg viewBox="10 0 380 254" role="img" aria-label={`${titulo}. ${pie}`}>
+        {lado(false, x.lt, B.LB)}{lado(true, x.rt, B.RB)}
+        <path d={CUERPO} className="cuerpo" />
+        {stick(m.izq, x.lx, x.ly, B.L3)}{stick(m.der, x.rx, x.ry, B.R3)}
+        <g className="cruceta" transform={en(m.cruceta)}>
+          <circle r="27" className="aro" />
+          <path d="M-7-21H7V-7H21V7H7V21H-7V7H-21V-7H-7Z" />
+          <path className={on(B.UP)} d="M-5-20H5V-8L0-3L-5-8Z" /><path className={on(B.DOWN)} d="M-5 20H5V8L0 3L-5 8Z" />
+          <path className={on(B.LEFT)} d="M-20-5V5H-8L-3 0L-8-5Z" /><path className={on(B.RIGHT)} d="M20-5V5H8L3 0L8-5Z" />
         </g>
-        <rect x="170" y="96" width="22" height="12" rx="6" className={`chico ${on(B.VIEW)}`} />
-        <rect x="208" y="96" width="22" height="12" rx="6" className={`chico ${on(B.MENU)}`} />
-        <circle cx="200" cy="72" r="9" className={`chico ${on(B.GUIDE)}`} />
-        <rect x="176" y="122" width="16" height="10" rx="5" className={`chico ${on(B.ASSIST)}`}><title>Asistente</title></rect>
-        <rect x="208" y="122" width="16" height="10" rx="5" className={`chico ${on(B.CAPTURE)}`}><title>Captura</title></rect>
-        {boton(305, 135, B.A, "A", "#6cc04a")}
-        {boton(330, 110, B.B, "B", "#e0533d")}
-        {boton(280, 110, B.X, "X", "#3c8de0")}
-        {boton(305, 85, B.Y, "Y", "#e8b923")}
+        <g transform={en(m.letras)}>
+          {letra(0, 22, B.A, "A", "#7ccf5b")}{letra(22, 0, B.B, "B", "#f0705c")}{letra(-22, 0, B.X, "X", "#5aa5f0")}{letra(0, -22, B.Y, "Y", "#f0c53a")}
+        </g>
+        <rect x="-9" y="-5" width="18" height="10" rx="5" className={`chico ${on(B.VIEW)}`} transform={en(m.vista)} />
+        <rect x="-9" y="-5" width="18" height="10" rx="5" className={`chico ${on(B.MENU)}`} transform={en(m.menu)} />
+        <circle r="10" className={`chico ${on(B.GUIDE)}`} transform={en(m.guia)} />
+        {modelo === "stadia" && <><circle cx="186" cy="118" r="6.500" className={`chico ${on(B.ASSIST)}`} /><circle cx="214" cy="118" r="6.500" className={`chico ${on(B.CAPTURE)}`} /></>}
       </svg>
     </figure>
   );

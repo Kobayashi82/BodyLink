@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
-import { anima, Muneco, type Pedido, pintaYa } from "./figura/pinta";
+import { anima, Muneco, type Pedido } from "./figura/pinta";
 
 /**
  * El muñeco de K-Fitness (la carpeta `figura` es la suya, sin cambios: se retoca allí y se copia). `vel` (km/h) y `cuesta`
- * (%): los de la cinta; con `vel` a 0, espera de pie. `quieto`: deja de moverse, para no gastar gráfica mientras se juega.
+ * (%): los de la cinta; con `vel` a 0, espera de pie.
  */
-export default function Figura({ quieto = false, ...p }: Pedido & { quieto?: boolean }) {
+export default function Figura(p: Pedido) {
   const ref = useRef<HTMLCanvasElement>(null);
   const m = useRef<Muneco>(undefined);
   if (m.current) m.current.op = p;
@@ -18,16 +18,13 @@ export default function Figura({ quieto = false, ...p }: Pedido & { quieto?: boo
     // Solo se mueve lo que se ve.
     const ojo = new IntersectionObserver((e) => {
       para?.();
-      para = undefined;
-      if (!e.at(-1)!.isIntersecting) return;
-      if (quieto) void pintaYa(x, performance.now());
-      else para = anima(x);
+      para = e.at(-1)!.isIntersecting ? anima(x) : undefined;
     }, { rootMargin: "60px" });
     ojo.observe(c);
     return () => {
       ojo.disconnect();
       para?.();
     };
-  }, [quieto]);
+  }, []);
   return <canvas ref={ref} aria-hidden />;
 }

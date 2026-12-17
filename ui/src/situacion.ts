@@ -3,11 +3,14 @@ import { type Estado, montado } from "./api";
 /** `anda`, `corre`, `libre`, `aviso`, `quieto` o `mal`: el color del bloque (el del panel y el de Inicio). */
 export type Situacion = { titulo: string; texto: string; clase: string };
 
+/** BodyLink lleva la cinta, y está conectada: tiene sentido pararla o seguir. */
+export const sePuedeParar = (e: Estado) => e.vivo.activo && !!e.vivo.belt;
+
 /** Qué está pasando entre la cinta y el juego, en dos palabras, y qué se puede hacer. */
 export function situacion(e: Estado): Situacion {
   const { motor: m, vivo: v, enlace: k } = e;
   const b = v.belt, g = v.game;
-  if (!b) return { titulo: "Sin cinta", texto: k.kfitness || e.sim ? "Enciéndela: K-Fitness no la ve." : "Abre K-Fitness.", clase: "mal" };
+  if (!b) return { titulo: "Sin cinta", texto: k.kfitness || e.sim ? "Enciende la cinta." : "Abre K-Fitness.", clase: "mal" };
   if (b.phase === "fault") return { titulo: "Falta la llave", texto: "Pon la llave de seguridad.", clase: "mal" };
   if (b.phase === "countdown") return { titulo: "Preparado", texto: "La cinta arranca ya.", clase: "aviso" };
   if (b.phase === "stopping") return { titulo: "Frenando", texto: "No te bajes hasta que se pare.", clase: "aviso" };

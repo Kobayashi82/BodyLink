@@ -12,6 +12,41 @@ pub const GAMES: [(&str, &str, &str, &str); 4] = [
     ("ds2", "Death Stranding 2", "DS2.exe", "Sam"),
 ];
 
+/// Cómo sigue la cinta las cuestas del juego. Los de fábrica cuidan el motor de la inclinación (decidido el 15-12-2026): como
+/// mucho un cambio cada 20 segundos, de 2 puntos o más, y si la cuesta se mantiene 4.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Tilt {
+    /// Qué parte de la cuesta del juego (0 a 1): las suyas son muy empinadas, a menudo del 8 al 24 %.
+    pub part: f64,
+    /// En cuántos de los últimos metros andados se mira la cuesta.
+    pub meters: f64,
+    /// Segundos entre un cambio y el siguiente.
+    pub every: f64,
+    /// Puntos: con menos diferencia, no se mueve.
+    pub step: f64,
+    /// Segundos que se tiene que mantener la cuesta.
+    pub hold: f64,
+}
+
+impl Default for Tilt {
+    fn default() -> Self {
+        Self { part: 0.33, meters: 10.0, every: 20.0, step: 2.0, hold: 4.0 }
+    }
+}
+
+impl Tilt {
+    fn fixed(&mut self) {
+        let d = Self::default();
+        let ok = |v: f64, lo: f64, hi: f64, def: f64| if v.is_finite() { v.clamp(lo, hi) } else { def };
+        self.part = ok(self.part, 0.05, 1.5, d.part);
+        self.meters = ok(self.meters, 3.0, 50.0, d.meters);
+        self.every = ok(self.every, 5.0, 120.0, d.every);
+        self.step = ok(self.step, 1.0, 6.0, d.step);
+        self.hold = ok(self.hold, 0.0, 20.0, d.hold);
+    }
+}
+
 /// Lo que cambia de un juego a otro. Lo demás (la cinta, los botones de BodyLink) es igual para todos.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -21,6 +56,8 @@ pub struct Tuning {
     pub stick_walk: f64,
     pub sprint: String,
     pub sprint_style: String,
+    #[serde(default)]
+    pub tilt: Tilt,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,8 +73,11 @@ pub struct Config {
     pub slope: bool,
     /// Al agotarse el personaje esprintando, la cinta baja a trotar.
     pub rest: bool,
-    /// Qué parte de la cuesta del juego (0 a 1): las suyas son muy empinadas, a menudo del 8 al 24 %.
-    pub slope_part: f64,
+    /// Cómo sigue las cuestas, en los juegos que no se conocen.
+    pub tilt: Tilt,
+    /// Hasta el 17-12-2026, la parte de la cuesta era una para todos los juegos: al leerla pasa a cada uno (`fixed`).
+    #[serde(skip_serializing)]
+    pub slope_part: Option<f64>,
     /// Desde esta velocidad real, el juego esprinta.
     pub sprint_at: f64,
     /// Desde esta velocidad de la cinta, el personaje trota; por debajo, anda.
@@ -68,8 +108,10 @@ pub struct Config {
     /// El panel a pantalla completa: en qué monitor (vacío, el que no sea el principal) y si se abre solo al empezar a jugar.
     pub panel_screen: String,
     pub panel_in_game: bool,
-    /// Los juegos con ajustes propios. Los de arriba son los generales, para los demás.
+    /// Los juegos con algo cambiado. Los de arriba son para los juegos que no se conocen.
     pub games: BTreeMap<String, Tuning>,
+    /// Los predeterminados que ha puesto el usuario, por juego (`""`, los que no se conocen). Si no hay, los de fábrica.
+    pub defaults: BTreeMap<String, Tuning>,
     pub buttons: Buttons,
     /// Las marchas del personaje del juego abierto: no se guarda, la pone `for_game`.
     #[serde(skip)]
@@ -104,7 +146,7 @@ pub struct Buttons {
 
 impl Default for Config {
     fn default() -> Self {
-        Self { run: 6.0, max_speed: 8.0, max_incline: 15.0, slope: true, rest: true, slope_part: 0.33, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, camera: true, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), buttons: Buttons::default(), gears: KCD2, analog: false, stick_map: &[] }
+        Self { run: 6.0, max_speed: 8.0, max_incline: 15.0, slope: true, rest: true, tilt: Tilt::default(), slope_part: None, sprint_at: 4.5, trot_at: 2.5, stick_walk: 0.55, step: 0.5, throttle: 1.0, belt_rate: 0.8, brake_rate: 0.8, beep: true, start_hidden: false, close_hides: true, hide_in_game: false, any_game: false, camera: true, panel_screen: String::new(), panel_in_game: false, games: BTreeMap::new(), defaults: BTreeMap::new(), buttons: Buttons::default(), gears: KCD2, analog: false, stick_map: &[] }
     }
 }
 
@@ -170,23 +212,39 @@ impl Config {
         if speed >= self.trot_at - if trotting { 0.3 } else { 0.0 } { 1.0 } else { self.stick_walk }
     }
 
-    /// Los ajustes de un juego: los que se hayan puesto o, si no, de los generales lo que se sabe que cambia.
+    /// Los ajustes de un juego: los que se hayan cambiado o, si no, sus predeterminados. `""`, los de los juegos que no se
+    /// conocen.
     pub fn tuning(&self, game: &str) -> Tuning {
-        if let Some(t) = self.games.get(game) {
-            return t.clone();
+        if game.is_empty() {
+            return Tuning { trot_at: self.trot_at, sprint_at: self.sprint_at, stick_walk: self.stick_walk, sprint: self.buttons.sprint.clone(), sprint_style: self.buttons.sprint_style.clone(), tilt: self.tilt.clone() };
         }
-        // Red Dead Redemption 2, medido (2026-12-15): el stick siempre a fondo, A mantenido para correr y seguido para esprintar.
-        if game == "rdr2" {
-            return Tuning { trot_at: self.trot_at, sprint_at: self.sprint_at, stick_walk: 1.0, sprint: "A".into(), sprint_style: "tap".into() };
-        }
-        // Death Stranding (los dos), medido: el stick progresivo desde 0,3, y L3 una pulsación para esprintar.
-        if game == "ds" || game == "ds2" {
-            return Tuning { trot_at: self.trot_at, sprint_at: self.sprint_at, stick_walk: 0.3, sprint: "L3".into(), sprint_style: "toggle".into() };
-        }
-        let (sprint, style) = match game {
-            _ => (self.buttons.sprint.as_str(), self.buttons.sprint_style.as_str()),
+        self.games.get(game).cloned().unwrap_or_else(|| self.base(game))
+    }
+
+    /// Los predeterminados de un juego: los que haya puesto el usuario o, si no, los de fábrica.
+    pub fn base(&self, game: &str) -> Tuning {
+        self.defaults.get(game).cloned().unwrap_or_else(|| self.factory(game))
+    }
+
+    /// Los que trae BodyLink. Trotar y esprintar, en proporción a la velocidad a tope: a 6 km/h, 2,5 y 4,5.
+    pub fn factory(&self, game: &str) -> Tuning {
+        let at = |v: f64| ((0.8 + (v - 0.8) * (self.run - 0.8) / 5.2) * 100.0).round() / 100.0;
+        let (stick, sprint, style) = match game {
+            // Red Dead Redemption 2, medido (2026-12-15): el stick siempre a fondo, A mantenido para correr y seguido para esprintar.
+            "rdr2" => (1.0, "A", "tap"),
+            // Death Stranding (los dos), medido: el stick progresivo desde 0,3, y L3 una pulsación para esprintar.
+            "ds" | "ds2" => (0.3, "L3", "toggle"),
+            _ => (0.55, "L3", "hold"),
         };
-        Tuning { trot_at: self.trot_at, sprint_at: self.sprint_at, stick_walk: self.stick_walk, sprint: sprint.into(), sprint_style: style.into() }
+        Tuning { trot_at: at(2.5), sprint_at: at(4.5), stick_walk: stick, sprint: sprint.into(), sprint_style: style.into(), tilt: Tilt::default() }
+    }
+
+    /// Los ajustes de este juego no son sus predeterminados.
+    pub fn changed(&self, game: &str) -> bool {
+        let (a, b) = (self.tuning(game), self.base(game));
+        // Los redondeos al cambiar la velocidad a tope no cuentan.
+        let far = |x: f64, y: f64| (x - y).abs() > 0.025;
+        far(a.trot_at, b.trot_at) || far(a.sprint_at, b.sprint_at) || far(a.stick_walk, b.stick_walk) || a.sprint != b.sprint || a.sprint_style != b.sprint_style || a.tilt != b.tilt
     }
 
     /// La configuración con lo de este juego puesto.
@@ -195,7 +253,7 @@ impl Config {
         if let Some(g) = game {
             let t = self.tuning(g);
             (c.trot_at, c.sprint_at, c.stick_walk) = (t.trot_at, t.sprint_at, t.stick_walk);
-            (c.buttons.sprint, c.buttons.sprint_style) = (t.sprint, t.sprint_style);
+            (c.buttons.sprint, c.buttons.sprint_style, c.tilt) = (t.sprint, t.sprint_style, t.tilt);
             (c.gears, c.analog) = (gears(g), matches!(g, "ds" | "ds2"));
             c.stick_map = match g {
                 "ds" => &DS_STICK,
@@ -208,6 +266,17 @@ impl Config {
 
     /// Lo que no tiene sentido, a algo que sí: velocidades dentro de lo que da la cinta y en orden.
     pub fn fixed(mut self) -> Self {
+        if let Some(part) = self.slope_part.take() {
+            self.tilt.part = part;
+            if (part - Tilt::default().part).abs() > 0.001 {
+                for (id, ..) in GAMES {
+                    let mut t = self.tuning(id);
+                    t.tilt.part = part;
+                    self.games.insert(id.into(), t);
+                }
+            }
+        }
+        self.tilt.fixed();
         let d = Self::default();
         let ok = |v: f64, lo: f64, hi: f64, def: f64| if v.is_finite() { v.clamp(lo, hi) } else { def };
         self.max_speed = ok(self.max_speed, 1.5, 12.0, d.max_speed);
@@ -221,13 +290,14 @@ impl Config {
         self.step = ok(self.step, 0.1, 2.0, d.step);
         self.throttle = ok(self.throttle, 0.2, 3.0, d.throttle);
         self.games.retain(|id, _| GAMES.iter().any(|g| g.0 == id));
+        self.defaults.retain(|id, _| id.is_empty() || GAMES.iter().any(|g| g.0 == id));
         let run = self.run;
-        for t in self.games.values_mut() {
+        for t in self.games.values_mut().chain(self.defaults.values_mut()) {
             t.sprint_at = ok(t.sprint_at, 1.2, run - 0.1, self.sprint_at);
             t.trot_at = ok(t.trot_at, 1.0, t.sprint_at - 0.1, self.trot_at.min(t.sprint_at - 0.1));
             t.stick_walk = ok(t.stick_walk, 0.1, 1.0, d.stick_walk);
+            t.tilt.fixed();
         }
-        self.slope_part = ok(self.slope_part, 0.05, 1.0, d.slope_part);
         self.brake_rate = ok(self.brake_rate, 0.05, 5.0, d.brake_rate);
         self.belt_rate = ok(self.belt_rate, 0.05, 5.0, d.belt_rate);
         self
@@ -242,7 +312,7 @@ mod tests {
     fn each_game_has_its_own() {
         let mut c = Config { stick_walk: 0.6, ..Config::default() };
         assert_eq!(c.for_game(None), c);
-        assert_eq!(c.for_game(Some("kcd2")), c, "sin tocar, los generales");
+        assert_eq!(c.for_game(Some("kcd2")).stick_walk, 0.55, "cada juego, por su cuenta");
         assert_eq!(c.for_game(Some("rdr2")).buttons.sprint, "A");
         c.games.insert("rdr2".into(), Tuning { stick_walk: 0.3, sprint_at: 99.0, ..c.tuning("rdr2") });
         c.games.insert("otro".into(), c.tuning("ds"));
@@ -250,6 +320,26 @@ mod tests {
         let g = c.for_game(Some("rdr2"));
         assert_eq!((g.stick_walk, g.sprint_at, c.stick_walk), (0.3, c.run - 0.1, 0.6));
         assert_eq!(c.games.len(), 1, "los que no se conocen, fuera");
+        // A 8 km/h, los de fábrica son los de siempre, en proporción.
+        let mut c = Config { run: 8.0, trot_at: 3.15, sprint_at: 5.92, ..Config::default() }.fixed();
+        assert_eq!((c.factory("kcd2").trot_at, c.factory("").sprint_at), (3.15, 5.92));
+        assert!(!c.changed("") && !c.changed("ds2"));
+        // Cambiar algo, hacerlo predeterminado, y volver a lo de fábrica.
+        let mine = Tuning { trot_at: 4.0, ..c.tuning("ds2") };
+        c.games.insert("ds2".into(), mine.clone());
+        assert!(c.changed("ds2") && !c.changed("ds"));
+        c.defaults.insert("ds2".into(), mine.clone());
+        c.games.remove("ds2");
+        assert!(!c.changed("ds2") && c.tuning("ds2") == mine && c.for_game(Some("ds2")).trot_at == 4.0);
+        c.defaults.remove("ds2");
+        assert_eq!(c.tuning("ds2").trot_at, 3.15);
+        // La parte de la cuesta, cuando era una para todos: la conserva cada juego, y no se guarda más.
+        let old: Config = serde_json::from_str(r#"{"run":8,"trotAt":3.15,"sprintAt":5.92,"slopePart":1.0}"#).unwrap();
+        let c = old.fixed();
+        assert_eq!((c.tilt.part, c.for_game(Some("kcd2")).tilt.part, c.tuning("rdr2").sprint.as_str()), (1.0, 1.0, "A"));
+        assert!(c.changed("kcd2") && c.base("kcd2").tilt.part == 0.33);
+        let text = serde_json::to_string(&c).unwrap();
+        assert!(!text.contains("slopePart") && serde_json::from_str::<Config>(&text).unwrap().fixed() == c);
         // Una configuración guardada antes de los perfiles sigue valiendo.
         let old: Config = serde_json::from_str(r#"{"run":8,"stickWalk":0.5}"#).unwrap();
         assert_eq!((old.run, old.stick_walk, old.games.len()), (8.0, 0.5, 0));
