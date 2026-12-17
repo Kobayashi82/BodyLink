@@ -4,33 +4,44 @@
 
 **Your body as the controller.**
 
-Walk, run, ride and fight in video games<br>
-with a treadmill, an exercise bike, cameras and sensors.
+You walk on the treadmill and the character walks with you;<br>
+the treadmill tilts with the slopes in the game.
 
 [Español](README.md) · **English**
 
 </div>
 
-> **In development.** You can already walk: the stick starts and speeds up the treadmill, the character walks with it, and
-> the treadmill tilts with the slopes in the game. It works with Kingdom Come: Deliverance II, Red Dead Redemption 2 and both
-> Death Stranding games. Fighting with your body and the bike are still to come.
+When you walk on the treadmill, the character walks; when you stop, it stops. The camera and the buttons stay on the gamepad, and the scenery is the game world.
 
-When you walk on the treadmill, the character walks; when you stop, it stops. The camera and the buttons stay on the gamepad, and the scenery is the game world. The first game was **Kingdom Come: Deliverance II**.
+## Games
 
-## What it will do
+| Game | How BodyLink knows where the character is |
+| --- | --- |
+| Kingdom Come: Deliverance II | Its own mod (`mods/kcd2`) |
+| Red Dead Redemption 2 | Its own plugin (`mods/rdr2`), with Script Hook RDR2 |
+| Death Stranding and Death Stranding 2 | Reads the game's memory, changing nothing; only with the versions it knows |
 
-- **Treadmill**: the real speed moves the character. [K-Fitness](https://gitea.kobayashi82.net/Kobayashi82/K-Fitness)
-  reads it (it holds the treadmill connection) and passes it to BodyLink, so walking while playing also counts there.
-- **Exercise bike**: your cadence sets the horse's gait, from walk to gallop.
-- **Phones as cameras**: each one detects your pose and sends the PC only the body points, not the video.
-- **Fighting with your body**: a Wiimote as the grip of a foam sword gives the timing and strength of each blow, and the
-  camera its direction.
-- **Pause mode**: one button gives control back to the gamepad for menus and dialogues.
-- **Game profiles**: each game is a configuration file, with no changes to the program.
+It detects which one is open and applies its settings. With no game open, it leaves the treadmill alone.
 
-## How it will work
+## What it does
 
-The program reads the sensors and the real gamepad, and creates a virtual Xbox controller, which is the one the game sees. To know where the character is and what it is doing, it uses its own mod in Kingdom Come and Red Dead Redemption 2 (`mods/`); in the Death Stranding games it reads the game's memory, changing nothing, and only with the versions it knows.
+- **Speed**: the character moves at the treadmill's speed, in proportion: walk, trot and sprint, with no jumps.
+- **Slopes**: the treadmill tilts with the game's terrain, up to 15%.
+- **Stamina**: if the character runs out of breath sprinting, the treadmill slows to a trot with them.
+- **Combat, dialogues, on horseback or in a vehicle**: the gamepad goes back to normal and the treadmill drops to its
+  minimum. If combat starts while running, you can keep running to get away.
+- **Hands-free**: one button leaves the treadmill at its minimum and the gamepad as normal, to pick things up or walk around
+  a house.
+- **Treadmill camera**: if it stops seeing you walk, the character stops and the treadmill drops to its minimum.
+- **Full-screen panel** on the second monitor, readable from the treadmill: speed, incline, stamina, distance and session
+  charts. F11 opens and closes it.
+- **Settings per game**: speeds, how to sprint and slopes, each game on its own.
+
+## How it works
+
+The program reads the real gamepad and creates a virtual Xbox controller, which is the one the game sees.
+[K-Fitness](https://gitea.kobayashi82.net/Kobayashi82/K-Fitness) holds the connection to the treadmill and the cameras and
+passes them to BodyLink, so walking while playing also counts there.
 
 ## How to use it
 
@@ -49,24 +60,19 @@ The left stick is the throttle: hold it forward to start the treadmill; then for
 Closing the window leaves BodyLink running in the system tray. To quit, right-click its icon and choose **Salir** (quit): it
 stops the treadmill first.
 
-Build with `npm run tauri build` (Rust and Node); the executable ends up in `bin`.
+Build with `npm run tauri build` (Rust and Node); the executable ends up in `bin`. The mods are installed into the games with
+`python scripts/mod_kcd2.py --instalar` and `python scripts/mod_rdr2.py --instalar`; each game's folder is written at the top
+of its script.
 
 ## Safety
 
 - Always wear the treadmill's safety key. Camera detection is a help, not a brake.
-- During combat, the treadmill goes to its minimum speed.
-- At first, walking only.
+- If the connection to the treadmill is lost, the character stops and the treadmill is asked to stop.
+- Closing the game or BodyLink stops the treadmill.
 
-## Roadmap
+## Ideas not built
 
-- [x] Treadmill test: read the speed over Bluetooth and see if it accepts commands
-- [x] Virtual gamepad that moves forward with the treadmill, with the stick as its throttle
-- [x] Kingdom Come: Deliverance II, walking, with the terrain slope on the treadmill
-- [x] Treadmill camera (from K-Fitness): if you stop walking, the character stops
-- [x] Mod to switch modes automatically
-- [x] Red Dead Redemption 2
-- [x] Death Stranding and Death Stranding 2
-- [ ] Combat with the Wiimote and the front camera
-- [ ] Bike as a horse
+- Fighting with your body: a Wiimote as the grip of a foam sword, and the camera for the direction of each blow.
+- The exercise bike as a horse, from walk to gallop depending on your cadence.
 
 The full design is in [BodyLink.md](BodyLink.md) (in Spanish).

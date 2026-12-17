@@ -4,33 +4,43 @@
 
 **Tu cuerpo como mando.**
 
-Andar, correr, cabalgar y pelear en videojuegos<br>
-con una cinta de andar, una bici estática, cámaras y sensores.
+Andas en la cinta y el personaje anda contigo;<br>
+la cinta se inclina con las cuestas del juego.
 
 **Español** · [English](README.en.md)
 
 </div>
 
-> **En desarrollo.** Ya se puede andar: el stick arranca y acelera la cinta, el personaje anda con ella y la cinta se
-> inclina con las cuestas del juego. Va con Kingdom Come: Deliverance II, Red Dead Redemption 2 y los dos Death Stranding.
-> Faltan el combate con el cuerpo y la bici.
+Al andar en la cinta, el personaje anda; al pararse, se para. La cámara y los botones siguen en el mando, y el paisaje es el mundo del juego.
 
-Al andar en la cinta, el personaje anda; al pararse, se para. La cámara y los botones siguen en el mando, y el paisaje es el mundo del juego. El primer juego fue **Kingdom Come: Deliverance II**.
+## Juegos
 
-## Qué hará
+| Juego | Cómo sabe BodyLink dónde está el personaje |
+| --- | --- |
+| Kingdom Come: Deliverance II | Mod propio (`mods/kcd2`) |
+| Red Dead Redemption 2 | Plugin propio (`mods/rdr2`), con Script Hook RDR2 |
+| Death Stranding y Death Stranding 2 | Lee la memoria del juego, sin cambiar nada; solo con las versiones que conoce |
 
-- **Cinta de andar**: la velocidad real mueve al personaje. La lee [K-Fitness](https://gitea.kobayashi82.net/Kobayashi82/K-Fitness),
-  que tiene la conexión con la cinta y se la pasa a BodyLink; así lo andado jugando también cuenta allí.
-- **Bici estática**: la cadencia marca el paso del caballo, del paso al galope.
-- **Móviles como cámaras**: cada uno detecta la postura y manda al PC solo los puntos del cuerpo, no el vídeo.
-- **Combate con el cuerpo**: un Wiimote como empuñadura de una espada de espuma da el momento y la fuerza del golpe, y la
-  cámara, su dirección.
-- **Modo pausa**: un botón devuelve el control al mando para los menús y los diálogos.
-- **Perfiles por juego**: cada juego es un archivo de configuración, sin tocar el programa.
+Detecta cuál está abierto y pone sus ajustes. Sin un juego abierto, no toca la cinta.
 
-## Cómo funcionará
+## Qué hace
 
-El programa lee los sensores y el mando real, y crea un mando virtual de Xbox que es el que ve el juego. Para saber dónde está el personaje y qué hace, en Kingdom Come y en Red Dead Redemption 2 usa un mod propio (`mods/`); en los Death Stranding lee la memoria del juego, sin cambiar nada, y solo con las versiones que conoce.
+- **Velocidad**: el personaje va a la velocidad de la cinta, en proporción: andar, trotar y esprintar, sin saltos.
+- **Cuestas**: la cinta se inclina con el terreno del juego, hasta el 15 %.
+- **Aguante**: si el personaje se agota esprintando, la cinta baja a trotar con él.
+- **Combate, diálogos, a caballo o en un vehículo**: el mando vuelve a ser normal y la cinta va al mínimo. Si el combate
+  empieza corriendo, se puede seguir corriendo para huir.
+- **Manos libres**: un botón deja la cinta al mínimo y el mando normal, para coger cosas o andar por una casa.
+- **Cámara de la cinta**: si deja de verte andar, el personaje se para y la cinta va al mínimo.
+- **Panel** a pantalla completa en el segundo monitor, para verlo desde la cinta: velocidad, inclinación, aguante, recorrido y
+  gráficas de la sesión. Se abre y se cierra con F11.
+- **Ajustes por juego**: velocidades, forma de esprintar y cuestas, cada juego por su cuenta.
+
+## Cómo funciona
+
+El programa lee el mando real y crea un mando virtual de Xbox, que es el que ve el juego. La conexión con la cinta y las
+cámaras la tiene [K-Fitness](https://gitea.kobayashi82.net/Kobayashi82/K-Fitness), que se las pasa a BodyLink; así lo andado
+jugando también cuenta allí.
 
 ## Cómo se usa
 
@@ -48,24 +58,19 @@ El stick izquierdo es el acelerador: adelante, mantenido, arranca la cinta; desp
 
 Al cerrar la ventana, BodyLink sigue junto al reloj. Para cerrarlo, clic derecho en su icono y **Salir**: antes para la cinta.
 
-Se compila con `npm run tauri build` (Rust y Node); el ejecutable queda en `bin`.
+Se compila con `npm run tauri build` (Rust y Node); el ejecutable queda en `bin`. Los mods se ponen en los juegos con
+`python scripts/mod_kcd2.py --instalar` y `python scripts/mod_rdr2.py --instalar`; la carpeta de cada juego está escrita al
+principio de cada script.
 
 ## Seguridad
 
 - La llave de seguridad de la cinta, siempre puesta. La detección por cámara es una ayuda, no un freno.
-- En combate, la cinta va al mínimo.
-- Al principio, solo andar.
+- Si se pierde la conexión con la cinta, el personaje se para y se pide parar la cinta.
+- Al cerrar el juego o BodyLink, la cinta se para.
 
-## Hoja de ruta
+## Ideas sin hacer
 
-- [x] Prueba de la cinta: leer la velocidad por Bluetooth y ver si acepta órdenes
-- [x] Mando virtual con el avance según la cinta, y el stick como acelerador
-- [x] Kingdom Come: Deliverance II, andando, con la cuesta del terreno en la cinta
-- [x] Cámara de la cinta (de K-Fitness): si dejas de andar, el personaje se para
-- [x] Mod para cambiar de modo automáticamente
-- [x] Red Dead Redemption 2
-- [x] Death Stranding y Death Stranding 2
-- [ ] Combate con el Wiimote y la cámara frontal
-- [ ] Bici como caballo
+- Combate con el cuerpo: un Wiimote como empuñadura de una espada de espuma, y la cámara para la dirección del golpe.
+- La bici estática como caballo, del paso al galope según la cadencia.
 
 El diseño completo está en [BodyLink.md](BodyLink.md).
