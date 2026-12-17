@@ -1,6 +1,7 @@
 import { type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { type Config, invoke, type JuegoConocido, num, type Punto, type Sesion, useEstado } from "./api";
 import Figura from "./Figura";
+import { Icono } from "./Iconos";
 import Ritmos from "./Ritmos";
 import { reloj, situacion } from "./situacion";
 
@@ -55,6 +56,8 @@ export default function Panel() {
   const j = juegos.find((y) => y.id === (e.vivo.abierto ?? ""));
   const cuesta = b?.incline ?? 0;
   const cambia = marcha && Math.abs(e.motor.target - va) > 0.15;
+  // La cámara se enciende al andar: parado no hay nada que decir.
+  const ve = c.camera && !e.sim && marcha ? (e.motor.seen === null ? ["duda", "Buscándote"] : e.motor.seen ? ["si", "Te veo"] : ["no", "No te veo"]) : undefined;
   return (
     <div className={`panel ${raton ? "" : "sin-raton"}`}>
       <section className={`p-ahora e-${x.clase}`}>
@@ -63,6 +66,7 @@ export default function Panel() {
         <p className="p-pista">{x.texto || (cambia ? `${e.motor.target > va ? "Subiendo" : "Bajando"} a ${num(e.motor.target)} km/h` : "")}</p>
         {b && <p className="p-va"><b className="num">{num(va)}</b> km/h</p>}
         {b && <Ritmos c={c} t={j?.tuning ?? c} va={marcha ? va : undefined} />}
+        {ve && <p className={`p-camara v-${ve[0]}`} role="status"><Icono ico="camara" />{ve[1]}</p>}
         <Figura id={va >= 7 ? "correr" : "cinta"} vel={marcha ? va : 0} cuesta={cuesta} grande />
       </section>
       <section className="p-cuesta">

@@ -468,7 +468,8 @@ impl Motor {
             self.wait_release = true;
             out.rumble = out.rumble.max(1);
         }
-        if self.real >= CAMERA_FROM {
+        // Al romperse el paso, K-Fitness duda un momento antes de decir que no andas: mientras, vale lo último que se vio.
+        if self.real >= CAMERA_FROM && seen.is_some() {
             self.seen_was = seen;
         }
         if seen == Some(false) && self.standing {
@@ -1019,6 +1020,12 @@ mod tests {
         r.m.seen = Some(false);
         r.hold(500, 0, 0.0);
         assert!(r.m.standing, "visto andar y luego no: ahora sí");
+        let mut r = Rig::at(4.0);
+        for seen in [Some(true), None, Some(false)] {
+            r.m.seen = seen;
+            r.hold(500, 0, 0.0);
+        }
+        assert!(r.m.standing, "aunque entre medias dude");
         let mut r = Rig::at(4.0);
         r.c.camera = false;
         r.m.seen = Some(false);

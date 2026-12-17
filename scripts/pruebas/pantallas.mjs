@@ -65,7 +65,8 @@ const CASOS = [
   ...["Aspecto", "Cinta", "Botones", "Panel", "Programa"].map((t) => [`ajustes-${t.toLowerCase()}`, "ajustes", estado(), { pulsa: clic(t) + (t === "Botones" || t === "Panel" ? `;setTimeout(() => document.querySelector(".combo-boton").click(), 100)` : "") }]),
   ["ajustes-estrecha", "ajustes", estado(), { ancho: 760 }],
   ["panel-andando", "panel", andando, { sesion: ANDADA, ancho: 1920, alto: 1080 }],
-  ["panel-cansado", "panel", estado({ vivo: { ...kcd, belt: belt("running", 5.8, 5), game: juego({ stamina: 0.04 }) }, motor: { target: 5.8, real: 6.6, tired: true } }), { sesion: ANDADA, ancho: 1920, alto: 1080 }],
+  ["panel-cansado", "panel", estado({ vivo: { ...kcd, belt: belt("running", 5.8, 5), game: juego({ stamina: 0.04 }) }, motor: { target: 5.8, real: 6.6, tired: true, seen: false } }), { sesion: ANDADA, ancho: 1920, alto: 1080 }],
+  ["panel-sin-camara", "panel", andando, { sesion: ANDADA, config: { ...CONFIG, camera: false }, ancho: 1920, alto: 1080 }],
   ["panel-mal", "panel", estado({ vivo: { ...kcd, belt: null } }), { ancho: 1920, alto: 1080 }],
 ];
 

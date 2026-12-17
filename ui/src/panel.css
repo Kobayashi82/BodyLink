@@ -7,12 +7,14 @@ body.en-panel{overflow:hidden;background:var(--deep)}
 
 /* Lo que pasa ahora */
 .panel .p-ahora{grid-column:1/9;grid-row:1/3;display:flex;flex-direction:column;align-items:flex-start;padding:calc(var(--u)*1.6) calc(var(--u)*2.4);color:var(--tinta);transition:background-color .5s}
-.p-ahora>:not(canvas){position:relative;z-index:1}.p-ahora canvas{position:absolute;right:calc(var(--u)*1);top:calc(var(--u)*1.5);width:43%;height:calc(100% - var(--u)*3)}
+.p-ahora>:not(canvas){position:relative;z-index:1}.p-ahora canvas{position:absolute;right:calc(var(--u)*1);top:calc(var(--u)*4);width:43%;height:calc(100% - var(--u)*5)}
 .p-ahora small{font-size:calc(var(--u)*1.7);font-weight:600}.p-ahora strong{font-size:calc(var(--u)*5.4);line-height:1.12;font-weight:700;white-space:nowrap}.p-pista{font-size:calc(var(--u)*2);min-height:1.45em}
 .p-va{margin-top:auto;font-size:calc(var(--u)*2.6)}.p-va b{font-size:calc(var(--u)*11.5);line-height:.95}[data-tema=piscina] .panel .num{font-weight:500}
 .panel .e-anda{background:var(--e-anda)}.panel .e-corre{background:var(--e-corre)}.panel .e-libre{background:var(--e-libre)}.panel .e-aviso{background:var(--e-aviso)}.panel .e-quieto{background:var(--e-quieto)}.panel .e-mal{background:var(--e-mal)}
 .p-ahora .ritmos{width:55%;padding-top:calc(var(--u)*1.4)}.p-ahora .ritmos-barra{height:calc(var(--u)*2.9)}.p-ahora .ritmos-barra i{font-size:calc(var(--u)*1.4);background-color:color-mix(in srgb,var(--tinta) 15%,transparent)}.p-ahora .ritmos-barra i.aqui{background-color:var(--tinta);color:var(--sobre)}.p-ahora .ritmos-barra u{top:calc(var(--u)*-1.1);margin-left:calc(var(--u)*-.7);border-width:calc(var(--u)*.9) calc(var(--u)*.7) 0;border-top-color:var(--tinta)}
 .p-ahora .ritmos-cifras{height:calc(var(--u)*1.8);margin-top:calc(var(--u)*.7);font-size:calc(var(--u)*1.2);font-weight:600;color:inherit}
+
+.panel .p-camara{position:absolute;top:calc(var(--u)*1.5);right:calc(var(--u)*1.6);display:flex;align-items:center;gap:.5em;padding:.4em 1em .4em .7em;border-radius:99px;background:var(--tinta);color:var(--bien);font-size:calc(var(--u)*1.5);font-weight:650}.p-camara svg{width:1.5em;height:1.5em}.panel .v-duda{color:var(--sobre)}.panel .v-no{background:var(--mal);color:var(--tinta);box-shadow:0 0 0 calc(var(--u)*.18) var(--tinta)}
 
 /* La cuesta y el personaje */
 .panel :is(.p-cuesta,.p-quien){grid-column:9/13;display:flex;flex-direction:column}.p-cuesta>:not(svg){position:relative;z-index:1}
