@@ -6,7 +6,6 @@ use std::time::{Duration, Instant};
 use bodylink_core::Phase;
 use tauri::{
     AppHandle, Manager,
-    image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -18,7 +17,7 @@ const ID: &str = "bodylink";
 /// basta con ver que ya frena.
 const ESPERA: Duration = Duration::from_secs(12);
 
-/// Lo que dice el icono.
+/// Lo que dice el icono al pasar el ratón. El dibujo no cambia (decisión del usuario).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cara {
     Parado,
@@ -34,34 +33,6 @@ impl Cara {
             Cara::ManosLibres => "BodyLink: manos libres",
         }
     }
-
-    fn color(self) -> [u8; 3] {
-        match self {
-            Cara::Parado => [150, 155, 165],
-            Cara::Andando => [60, 200, 100],
-            Cara::ManosLibres => [245, 170, 40],
-        }
-    }
-}
-
-/// El icono del programa con un punto de color arriba a la derecha, en el hueco de la L.
-fn icono(base: &Image, cara: Cara) -> Image<'static> {
-    let (w, h) = (base.width(), base.height());
-    let mut px = base.rgba().to_vec();
-    let r = w as f32 * 0.22;
-    let (cx, cy) = (w as f32 - r - 0.5, r + 0.5);
-    for y in 0..h {
-        for x in 0..w {
-            let d = (x as f32 - cx).hypot(y as f32 - cy);
-            let i = ((y * w + x) * 4) as usize;
-            if d <= r {
-                // Con un borde oscuro, para que se vea sobre cualquier fondo.
-                let c = if d > r * 0.78 { [20, 22, 28] } else { cara.color() };
-                px[i..i + 4].copy_from_slice(&[c[0], c[1], c[2], 255]);
-            }
-        }
-    }
-    Image::new_owned(px, w, h)
 }
 
 pub fn esconde(app: &AppHandle) {
@@ -87,7 +58,7 @@ pub fn crea(app: &tauri::App) -> tauri::Result<()> {
     let raya = PredefinedMenuItem::separator(app)?;
     let base = app.default_window_icon().expect("falta el icono");
     TrayIconBuilder::with_id(ID)
-        .icon(icono(base, Cara::Parado))
+        .icon(base.clone())
         .tooltip(Cara::Parado.texto())
         .menu(&Menu::with_items(app, &[&abrir, &panel, &raya, &parar, &manos, &PredefinedMenuItem::separator(app)?, &salir])?)
         .show_menu_on_left_click(false)
@@ -115,8 +86,7 @@ pub fn crea(app: &tauri::App) -> tauri::Result<()> {
 }
 
 pub fn pon(app: &AppHandle, cara: Cara) {
-    if let (Some(t), Some(base)) = (app.tray_by_id(ID), app.default_window_icon()) {
-        let _ = t.set_icon(Some(icono(base, cara)));
+    if let Some(t) = app.tray_by_id(ID) {
         let _ = t.set_tooltip(Some(cara.texto()));
     }
 }
