@@ -37,7 +37,10 @@ El programa lee los sensores y el mando real, y crea un mando virtual de Xbox qu
 Hace falta Windows con [ViGEmBus](https://github.com/nefarius/ViGEmBus) (el mando virtual) y K-Fitness abierto para la
 cinta. En **Mando** se ven los dos mandos en directo y hay una cinta simulada para probar sin cinta ni juego.
 Para jugar hace falta también [HidHide](https://github.com/nefarius/HidHide), para que el juego no vea el mando real: en
-su programa se da permiso a `BodyLink.exe`, y BodyLink esconde el mando de Stadia él solo. En **Inicio** hay un icono por cada cosa que
+su programa se da permiso a `BodyLink.exe`, y BodyLink esconde él solo el mando.
+
+Mandos: el de Stadia y el Steam Controller de 2026 (los lee directamente, sin Steam) y los de Xbox. El de Steam se esconde
+solo mientras BodyLink está abierto; si Steam ya lo estaba usando, hay que desenchufar y enchufar su receptor. En **Inicio** hay un icono por cada cosa que
 hace falta: en verde, está bien; si no, su tooltip dice qué hacer.
 
 El stick izquierdo es el acelerador: adelante, mantenido, arranca la cinta; después sube la velocidad, y atrás la baja

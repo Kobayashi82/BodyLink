@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { type Config, invoke, NOMBRES } from "./api";
+import { type Config, invoke, nombreBoton, NOMBRES } from "./api";
 import { Elegir } from "./Combo";
 import { Fila, Interruptor, Paso } from "./Controles";
 import { eligeTema, TEMAS, tema } from "./temas";
 
 const GRUPOS = [["aspecto", "Aspecto"], ["cinta", "Cinta"], ["botones", "Botones"], ["panel", "Panel"], ["programa", "Programa"]] as const;
 type Grupo = (typeof GRUPOS)[number][0];
-const BOTONES = NOMBRES.map((n) => ({ valor: n, texto: n }));
+const BOTONES = NOMBRES.map((n) => ({ valor: n, texto: nombreBoton(n) }));
 type SiNo = "slope" | "rest" | "camera" | "startHidden" | "closeHides" | "hideInGame" | "panelInGame" | "anyGame" | "beep";
 type Numero = "run" | "maxSpeed" | "maxIncline" | "cameraWait" | "throttle" | "step" | "beltRate" | "brakeRate";
 

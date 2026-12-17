@@ -3,15 +3,17 @@ import { B, type Pad } from "./api";
 
 type Sitio = [number, number];
 /** Dónde va cada cosa en cada mando. */
-const MODELOS: Record<"xbox" | "stadia", Record<"cruceta" | "letras" | "izq" | "der" | "guia" | "vista" | "menu", Sitio>> = {
+type Modelo = "xbox" | "stadia" | "steam";
+const MODELOS: Record<Modelo, Record<"cruceta" | "letras" | "izq" | "der" | "guia" | "vista" | "menu", Sitio>> = {
   xbox: { izq: [98, 112], der: [246, 166], cruceta: [154, 166], letras: [302, 112], guia: [200, 82], vista: [174, 112], menu: [226, 112] },
   stadia: { izq: [146, 164], der: [254, 164], cruceta: [98, 112], letras: [302, 112], guia: [200, 164], vista: [166, 86], menu: [234, 86] },
+  steam: { izq: [152, 126], der: [248, 126], cruceta: [98, 108], letras: [302, 108], guia: [200, 158], vista: [172, 82], menu: [228, 82] },
 };
 const CUERPO = "M106 58C126 50 150 56 170 60H230C250 56 274 50 294 58C334 64 350 92 362 132C377 180 386 220 364 240C344 257 318 242 300 220C286 203 276 198 258 198H142C124 198 114 203 100 220C82 242 56 257 36 240C14 220 23 180 38 132C50 92 66 64 106 58Z";
 const GATILLO = "M72 60C70 26 84 8 110 6C136 4 152 16 156 50C130 40 96 44 72 60Z";
 
 /** Un mando dibujado, con lo que tiene pulsado ahora. */
-export default function Mando({ p, titulo, pie, modelo }: { p: Pad | null; titulo: string; pie: string; modelo: "xbox" | "stadia" }) {
+export default function Mando({ p, titulo, pie, modelo }: { p: Pad | null; titulo: string; pie: string; modelo: Modelo }) {
   const id = useId();
   const x = p ?? { buttons: 0, lt: 0, rt: 0, lx: 0, ly: 0, rx: 0, ry: 0 };
   const m = MODELOS[modelo];
@@ -56,6 +58,11 @@ export default function Mando({ p, titulo, pie, modelo }: { p: Pad | null; titul
         <rect x="-9" y="-5" width="18" height="10" rx="5" className={`chico ${on(B.MENU)}`} transform={en(m.menu)} />
         <circle r="10" className={`chico ${on(B.GUIDE)}`} transform={en(m.guia)} />
         {modelo === "stadia" && <><circle cx="186" cy="118" r="6.500" className={`chico ${on(B.ASSIST)}`} /><circle cx="214" cy="118" r="6.500" className={`chico ${on(B.CAPTURE)}`} /></>}
+        {modelo === "steam" && <>
+          <rect x="-17" y="-17" width="34" height="34" rx="8" className="aro" transform="translate(146 175) rotate(12)" /><rect x="-17" y="-17" width="34" height="34" rx="8" className="aro" transform="translate(254 175) rotate(-12)" />
+          <rect x="191" y="178" width="18" height="10" rx="5" className={`chico ${on(B.ASSIST)}`} />
+          {([[B.L4, 62, 168, 12], [B.L5, 54, 198, 12], [B.R4, 338, 168, -12], [B.R5, 346, 198, -12]] as const).map(([b, cx, cy, g]) => <rect key={b} x="-5" y="-12" width="10" height="24" rx="5" className={`chico ${on(b)}`} transform={`translate(${cx} ${cy}) rotate(${g})`} />)}
+        </>}
       </svg>
     </figure>
   );

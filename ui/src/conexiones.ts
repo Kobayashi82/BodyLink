@@ -30,6 +30,7 @@ export function conexiones(e: Estado, o: Oculto | undefined, camara: boolean): C
       : !o.activo ? [falta, "HidHide está apagado: el juego ve dos mandos.", "activa HidHide"]
       : !o.permitido ? [falta, "HidHide no deja que BodyLink vea el mando.", "da permiso a BodyLink en HidHide"]
       : !o.mando ? [falta, "El juego también ve tu mando. Apágalo y enciéndelo.", "reinicia el mando"]
+      : o.steam ? [falta, "Steam aún ve tu mando. Desenchufa su receptor y vuelve a enchufarlo.", "vuelve a enchufar el receptor del mando"]
       : ["bien", "El juego solo ve el mando virtual."]),
   ];
 }

@@ -96,7 +96,8 @@ icono, que antes para la cinta. Al pasar el ratón dice si está parada, en marc
 libres. Por dentro, cinco piezas:
 
 1. **Enlace con K-Fitness**: recibe la cinta y le manda las órdenes; si se corta, se vuelve a conectar solo.
-2. **Mando real**: lo lee BodyLink; HidHide se lo oculta al juego.
+2. **Mando real**: lo lee BodyLink; HidHide se lo oculta al juego. El de Stadia y el Steam Controller de 2026, directamente
+   (`app/src/stadia.rs` y `steam.rs`); los de Xbox, por XInput. Con varios encendidos, vale el último que se toca.
 3. **Mando virtual** (ViGEm): el único que ve el juego.
 4. **Motor**: unas 100 veces por segundo junta el mando real y la cinta y decide qué hace el virtual.
 5. **Perfiles por juego**: un archivo por juego con qué hace cada botón.

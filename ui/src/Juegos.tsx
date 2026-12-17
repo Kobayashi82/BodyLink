@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { type Config, type Cuestas, invoke, type JuegoConocido, NOMBRES, type Tuning } from "./api";
+import { type Config, type Cuestas, invoke, type JuegoConocido, nombreBoton, NOMBRES, type Tuning } from "./api";
 import { Elegir } from "./Combo";
 import { Fila, Paso } from "./Controles";
 import { type Ico, Icono, ICONOS } from "./Iconos";
 import Ritmos from "./Ritmos";
 
-const BOTONES = NOMBRES.map((n) => ({ valor: n, texto: n }));
+const BOTONES = NOMBRES.map((n) => ({ valor: n, texto: nombreBoton(n) }));
 const ESTILOS = [{ valor: "hold", texto: "Mantenido" }, { valor: "toggle", texto: "Una pulsación" }, { valor: "tap", texto: "Pulsándolo seguido" }];
 const ico = (id: string): Ico => (id in ICONOS ? (id as Ico) : "general");
 

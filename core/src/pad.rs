@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Los botones, con los valores de XInput. Por encima de los 16 bits, los que no tiene un mando de Xbox (los del de
-/// Stadia): nunca llegan al juego, así que valen para BodyLink sin chocar con nada.
+/// Stadia y el de Steam): nunca llegan al juego, así que valen para BodyLink sin chocar con nada.
 pub mod b {
     pub const UP: u32 = 0x0001;
     pub const DOWN: u32 = 0x0002;
@@ -20,19 +20,25 @@ pub mod b {
     pub const X: u32 = 0x4000;
     pub const Y: u32 = 0x8000;
     pub const GUIDE: u32 = 0x0400;
-    /// Stadia: el botón del Asistente de Google.
+    /// Stadia: el botón del Asistente de Google. Steam: el de los tres puntos.
     pub const ASSIST: u32 = 1 << 16;
     /// Stadia: el de captura.
     pub const CAPTURE: u32 = 1 << 17;
+    /// Steam: los de detrás, los de arriba y los de abajo.
+    pub const L4: u32 = 1 << 18;
+    pub const R4: u32 = 1 << 19;
+    pub const L5: u32 = 1 << 20;
+    pub const R5: u32 = 1 << 21;
     /// Lo que entiende un mando de Xbox.
     pub const XBOX: u32 = 0xFFFF;
 }
 
 /// Los nombres que se usan en la configuración y en la pantalla.
-pub const NAMES: [(&str, u32); 17] = [
+pub const NAMES: [(&str, u32); 21] = [
     ("A", b::A), ("B", b::B), ("X", b::X), ("Y", b::Y), ("LB", b::LB), ("RB", b::RB), ("View", b::BACK), ("Menu", b::START),
     ("L3", b::L3), ("R3", b::R3), ("Arriba", b::UP), ("Abajo", b::DOWN), ("Izquierda", b::LEFT), ("Derecha", b::RIGHT),
     ("Stadia", b::GUIDE), ("Asistente", b::ASSIST), ("Captura", b::CAPTURE),
+    ("L4", b::L4), ("R4", b::R4), ("L5", b::L5), ("R5", b::R5),
 ];
 
 pub fn button(name: &str) -> u32 {

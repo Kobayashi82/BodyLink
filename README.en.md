@@ -37,7 +37,10 @@ The program reads the sensors and the real gamepad, and creates a virtual Xbox c
 It needs Windows with [ViGEmBus](https://github.com/nefarius/ViGEmBus) (the virtual gamepad) and K-Fitness open for the
 treadmill. **Mando** (gamepad) shows both gamepads live and has a simulated treadmill to try it without a treadmill
 or a game. To play, [HidHide](https://github.com/nefarius/HidHide) is also needed, so the game does not see the real
-gamepad: allow `BodyLink.exe` in HidHide's own program, and BodyLink hides the Stadia gamepad by itself. **Inicio** (home) has one icon
+gamepad: allow `BodyLink.exe` in HidHide's own program, and BodyLink hides the gamepad by itself.
+
+Gamepads: the Stadia one and the 2026 Steam Controller (read directly, without Steam), and Xbox ones. The Steam one is only
+hidden while BodyLink is open; if Steam was already using it, unplug its receiver and plug it back in. **Inicio** (home) has one icon
 for each thing it needs: green is fine; otherwise its tooltip tells you what to do.
 
 The left stick is the throttle: hold it forward to start the treadmill; then forward speeds it up, and back slows it down

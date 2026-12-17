@@ -7,88 +7,67 @@
 //! 8 y 9, gatillos. Vibrar: informe 5 con el motor grande dos veces y el pequeño dos veces; pero por Bluetooth, en
 //! Windows, no vibra (límite conocido de Windows con este mando): por cable, sí.
 
-use std::{
-    sync::{Arc, Mutex},
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use bodylink_core::pad::{Pad, b};
 use hidapi::{HidApi, HidDevice};
+
+use crate::mandos::Directo;
 
 const VID: u16 = 0x18D1;
 const PID: u16 = 0x9400;
 /// El mando solo manda algo cuando cambia: no oírle no quiere decir que se haya ido.
 const BUSCA: Duration = Duration::from_secs(3);
 
-#[derive(Default)]
-struct Estado {
-    pad: Option<Pad>,
-    /// Lo que vibrar, para el hilo que tiene el mando: (grande, pequeño).
-    vibra: Option<(u8, u8)>,
+/// Empieza a buscarlo y leerlo en su propio hilo.
+pub fn arranca() -> Directo {
+    let d = Directo::default();
+    let otro = d.clone();
+    std::thread::spawn(move || hilo(&otro));
+    d
 }
 
-#[derive(Clone, Default)]
-pub struct Stadia(Arc<Mutex<Estado>>);
-
-impl Stadia {
-    /// Empieza a buscarlo y leerlo en su propio hilo.
-    pub fn arranca() -> Self {
-        let s = Self::default();
-        let otro = s.clone();
-        std::thread::spawn(move || otro.hilo());
-        s
-    }
-
-    pub fn pad(&self) -> Option<Pad> {
-        self.0.lock().unwrap().pad
-    }
-
-    pub fn vibra(&self, motores: (u8, u8)) {
-        self.0.lock().unwrap().vibra = Some(motores);
-    }
-
-    fn hilo(&self) {
-        let Ok(mut api) = HidApi::new() else { return };
-        loop {
-            let _ = api.refresh_devices();
-            let d = api.device_list().find(|d| d.vendor_id() == VID && d.product_id() == PID).and_then(|d| Some((d.open_device(&api).ok()?, d.path().to_string_lossy().to_string())));
-            match d {
-                Some((d, ruta)) => {
-                    // Aparte: tarda, y el mando no espera.
-                    std::thread::spawn(move || crate::hidhide::esconde(&ruta));
-                    self.lee(&d);
-                    crate::hidhide::desconectado();
-                }
-                None => std::thread::sleep(BUSCA),
+fn hilo(s: &Directo) {
+    let Ok(mut api) = HidApi::new() else { return };
+    loop {
+        let _ = api.refresh_devices();
+        let d = api.device_list().find(|d| d.vendor_id() == VID && d.product_id() == PID).and_then(|d| Some((d.open_device(&api).ok()?, d.path().to_string_lossy().to_string())));
+        match d {
+            Some((d, ruta)) => {
+                // Aparte: tarda, y el mando no espera.
+                let r = ruta.clone();
+                std::thread::spawn(move || crate::hidhide::esconde(&r));
+                lee(s, &d);
+                crate::hidhide::desconectado(&ruta);
             }
-            self.0.lock().unwrap().pad = None;
+            None => std::thread::sleep(BUSCA),
         }
+        s.quita();
     }
+}
 
-    /// Lee hasta que el mando se va.
-    fn lee(&self, d: &HidDevice) {
-        let mut buf = [0u8; 64];
-        // Hasta el primer informe, se da por conectado y sin tocar nada.
-        self.0.lock().unwrap().pad = Some(Pad::default());
-        let mut ultimo = Instant::now();
-        loop {
-            match d.read_timeout(&mut buf, 20) {
-                Ok(n) if n >= 10 && buf[0] == 0x03 => {
-                    ultimo = Instant::now();
-                    self.0.lock().unwrap().pad = Some(convierte(&buf[..n]));
-                }
-                Ok(_) => {
-                    // Callado mucho rato: se comprueba que sigue ahí pidiéndole algo.
-                    if ultimo.elapsed() > Duration::from_secs(30) && d.get_product_string().is_err() {
-                        return;
-                    }
-                }
-                Err(_) => return,
+/// Lee hasta que el mando se va.
+fn lee(s: &Directo, d: &HidDevice) {
+    let mut buf = [0u8; 64];
+    // Hasta el primer informe, se da por conectado y sin tocar nada.
+    s.pon(Pad::default());
+    let mut ultimo = Instant::now();
+    loop {
+        match d.read_timeout(&mut buf, 20) {
+            Ok(n) if n >= 10 && buf[0] == 0x03 => {
+                ultimo = Instant::now();
+                s.pon(convierte(&buf[..n]));
             }
-            let v = self.0.lock().unwrap().vibra.take();
-            if let Some((g, p)) = v {
-                let _ = d.write(&[0x05, g, g, p, p]);
+            Ok(_) => {
+                // Callado mucho rato: se comprueba que sigue ahí pidiéndole algo.
+                if ultimo.elapsed() > Duration::from_secs(30) && d.get_product_string().is_err() {
+                    return;
+                }
             }
+            Err(_) => return,
+        }
+        if let Some((g, p)) = s.vibracion() {
+            let _ = d.write(&[0x05, g, g, p, p]);
         }
     }
 }

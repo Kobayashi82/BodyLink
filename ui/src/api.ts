@@ -13,7 +13,7 @@ export type Estado = {
   motor: { mode: "walk" | "run"; paused: boolean; target: number; standing: boolean; free: boolean; hands: boolean; fleeing: boolean; tired: boolean; locked: boolean; sprinting: boolean; real: number; seen: boolean | null };
   sim: boolean;
 };
-export type Oculto = { instalado: boolean; activo: boolean; permitido: boolean; mando: boolean };
+export type Oculto = { instalado: boolean; activo: boolean; permitido: boolean; mando: boolean; steam: boolean };
 export type Punto = { t: number; speed: number; incline: number };
 export type Sesion = { total: { seconds: number; meters: number; climbed: number; top: number }; points: Punto[] };
 export type Tuning = { trotAt: number; sprintAt: number; stickWalk: number; sprint: string; sprintStyle: "hold" | "toggle" | "tap"; tilt: Cuestas };
@@ -27,8 +27,11 @@ export type Config = {
 };
 
 /** Los botones, con los valores de XInput, y los nombres de la configuración. */
-export const B = { UP: 0x1, DOWN: 0x2, LEFT: 0x4, RIGHT: 0x8, MENU: 0x10, VIEW: 0x20, L3: 0x40, R3: 0x80, LB: 0x100, RB: 0x200, GUIDE: 0x400, A: 0x1000, B: 0x2000, X: 0x4000, Y: 0x8000, ASSIST: 0x10000, CAPTURE: 0x20000 };
-export const NOMBRES = ["A", "B", "X", "Y", "LB", "RB", "View", "Menu", "L3", "R3", "Arriba", "Abajo", "Izquierda", "Derecha", "Stadia", "Asistente", "Captura"];
+export const B = { UP: 0x1, DOWN: 0x2, LEFT: 0x4, RIGHT: 0x8, MENU: 0x10, VIEW: 0x20, L3: 0x40, R3: 0x80, LB: 0x100, RB: 0x200, GUIDE: 0x400, A: 0x1000, B: 0x2000, X: 0x4000, Y: 0x8000, ASSIST: 0x10000, CAPTURE: 0x20000, L4: 0x40000, R4: 0x80000, L5: 0x100000, R5: 0x200000 };
+export const NOMBRES = ["A", "B", "X", "Y", "LB", "RB", "View", "Menu", "L3", "R3", "Arriba", "Abajo", "Izquierda", "Derecha", "Stadia", "Asistente", "Captura", "L4", "R4", "L5", "R5"];
+/** Cómo se llaman en la pantalla. */
+const LARGOS: Record<string, string> = { Stadia: "Central", Asistente: "Asistente o ···" };
+export const nombreBoton = (n: string) => LARGOS[n] ?? n;
 
 export const FASES: Record<Fase, string> = { idle: "Parada", countdown: "Cuenta atrás", running: "En marcha", stopping: "Frenando", paused: "En pausa", fault: "Falta la llave" };
 

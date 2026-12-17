@@ -7,6 +7,50 @@ use bodylink_core::pad::Pad;
 use vigem_client::{Client, TargetId, XButtons, XGamepad, Xbox360Wired};
 use windows::Win32::UI::Input::XboxController::{XINPUT_STATE, XINPUT_VIBRATION, XInputGetState, XInputSetState};
 
+/// Un mando que se lee directamente, en su propio hilo: el de Stadia (`stadia.rs`) o el de Steam (`steam.rs`).
+#[derive(Clone, Default)]
+pub struct Directo(Arc<Mutex<Leido>>);
+
+#[derive(Default)]
+struct Leido {
+    pad: Option<Pad>,
+    /// Cuándo se ha usado por última vez: con los dos encendidos, manda el último que se toca.
+    usado: i64,
+    /// Lo que vibrar, para el hilo que tiene el mando: (grande, pequeño).
+    vibra: Option<(u8, u8)>,
+}
+
+impl Directo {
+    /// Cómo está, y cuándo se usó.
+    pub fn pad(&self) -> Option<(Pad, i64)> {
+        let l = self.0.lock().unwrap();
+        l.pad.map(|p| (p, l.usado))
+    }
+
+    pub fn pon(&self, p: Pad) {
+        let mut l = self.0.lock().unwrap();
+        // Un stick suelto tiembla: eso no es usarlo.
+        let empuja = |v: i16| v.unsigned_abs() > 9000;
+        if l.pad.is_none_or(|a| a.buttons != p.buttons) || [p.lx, p.ly, p.rx, p.ry].into_iter().any(empuja) || p.lt > 40 || p.rt > 40 {
+            l.usado = crate::ahora();
+        }
+        l.pad = Some(p);
+    }
+
+    pub fn quita(&self) {
+        self.0.lock().unwrap().pad = None;
+    }
+
+    pub fn vibra(&self, motores: (u8, u8)) {
+        self.0.lock().unwrap().vibra = Some(motores);
+    }
+
+    /// Lo último que se ha pedido vibrar, una vez.
+    pub fn vibracion(&self) -> Option<(u8, u8)> {
+        self.0.lock().unwrap().vibra.take()
+    }
+}
+
 /// El primer mando XInput conectado que no sea el virtual. `None` si no hay ninguno.
 pub fn real(virtual_slot: Option<u32>) -> Option<(u32, Pad)> {
     (0..4u32).filter(|i| Some(*i) != virtual_slot).find_map(|i| {

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { type Config, type Estado, FASES, invoke, num } from "./api";
+import { type Config, type Estado, FASES, invoke, nombreBoton, num } from "./api";
 import Figura from "./Figura";
 import { Accion } from "./Iconos";
 import Mando from "./Mando";
 
 const CINTAS = [[false, "La cinta de verdad"], [true, "Una simulada"]] as const;
-const nombre = (b: string) => (b === "Stadia" ? "Botón central" : b);
+const nombre = (b: string) => (b === "Stadia" ? "Botón central" : nombreBoton(b));
+const modelo = (f: string | null) => (f === "Xbox" ? "xbox" : f === "Steam Controller" ? "steam" : "stadia");
 
 /** Los dos mandos en directo y la cinta, de verdad o simulada. */
 export default function Probar({ e }: { e: Estado }) {
@@ -49,7 +50,7 @@ export default function Probar({ e }: { e: Estado }) {
         <Figura id={(b?.speed ?? 0) >= 7 ? "correr" : "cinta"} vel={b?.phase === "running" ? b.speed : 0} cuesta={b?.incline ?? 0} />
       </div>
       <div className="mandos">
-        <Mando p={v.real} titulo="Tu mando" pie={v.real ? v.fuente ?? "" : "Sin conectar"} modelo={v.fuente === "Xbox" ? "xbox" : "stadia"} />
+        <Mando p={v.real} titulo="Tu mando" pie={v.real ? v.fuente ?? "" : "Sin conectar"} modelo={modelo(v.fuente)} />
         <Mando p={v.virtualPad} titulo="Lo que ve el juego" pie="" modelo="xbox" />
       </div>
       <div className="bloque">

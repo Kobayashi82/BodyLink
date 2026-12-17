@@ -37,21 +37,30 @@ fn con_ventana(pid: u32) -> bool {
     b.1
 }
 
-fn busca() -> Option<(&'static str, u32)> {
+/// Los procesos, por su ejecutable, hasta que `f` diga algo.
+fn procesos<T>(mut f: impl FnMut(&str, u32) -> Option<T>) -> Option<T> {
     let mut e = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
     unsafe {
         let s = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
         let mut hay = Process32FirstW(s, &mut e).is_ok();
-        let mut juego = None;
-        while hay && juego.is_none() {
+        let mut r = None;
+        while hay && r.is_none() {
             let n = e.szExeFile.iter().position(|c| *c == 0).unwrap_or(e.szExeFile.len());
             let nombre = String::from_utf16_lossy(&e.szExeFile[..n]);
-            juego = GAMES.iter().find(|g| g.2.eq_ignore_ascii_case(&nombre) && con_ventana(e.th32ProcessID)).map(|g| (g.0, e.th32ProcessID));
+            r = f(&nombre, e.th32ProcessID);
             hay = Process32NextW(s, &mut e).is_ok();
         }
         let _ = CloseHandle(s);
-        juego
+        r
     }
+}
+
+fn busca() -> Option<(&'static str, u32)> {
+    procesos(|nombre, pid| GAMES.iter().find(|g| g.2.eq_ignore_ascii_case(nombre) && con_ventana(pid)).map(|g| (g.0, pid)))
+}
+
+pub fn corre(exe: &str) -> bool {
+    procesos(|nombre, _| nombre.eq_ignore_ascii_case(exe).then_some(())).is_some()
 }
 
 impl Abierto {

@@ -13,6 +13,7 @@ mod mandos;
 mod panel;
 mod proceso;
 mod stadia;
+mod steam;
 
 use std::{
     path::PathBuf,
@@ -63,7 +64,7 @@ pub struct App {
 #[serde(rename_all = "camelCase")]
 struct Vivo {
     real: Option<Pad>,
-    /// Cuál es: «Stadia» (leído directamente) o «Xbox» (por XInput).
+    /// Cuál es: «Stadia» o «Steam Controller» (leídos directamente), o «Xbox» (por XInput).
     fuente: Option<String>,
     virtual_pad: Pad,
     virtual_slot: Option<u32>,
@@ -88,11 +89,20 @@ fn guarda(app: &App) -> Result<(), String> {
     std::fs::write(&app.ruta, serde_json::to_string_pretty(&c).map_err(|e| e.to_string())?).map_err(|e| e.to_string())
 }
 
+/// Qué mando se está usando.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Quien {
+    Stadia,
+    Steam,
+    /// Su hueco de XInput.
+    Xbox(u32),
+}
+
 /// El bucle: lee el mando real y la cinta, pasa por el motor y manda el virtual y las órdenes.
 fn bucle(handle: AppHandle) {
     let app = handle.state::<App>();
     let mut virt = mandos::Virtual::conecta();
-    let stadia = stadia::Stadia::arranca();
+    let (stadia, steam) = (stadia::arranca(), steam::arranca());
     let mut cara = bandeja::Cara::Parado;
     let mut jugando = false;
     let mut puerta = Gate::Off;
@@ -100,8 +110,8 @@ fn bucle(handle: AppHandle) {
     let mut vibra_hasta = 0;
     // Las que faltan por empezar, y desde cuándo puede la siguiente.
     let (mut faltan, mut siguiente) = (0u8, 0i64);
-    // Lo último mandado, y a cuál: `None`, el de Stadia; `Some(n)`, el XInput n.
-    let mut vibrando: Option<(Option<u32>, (u8, u8))> = None;
+    // Lo último mandado, y a cuál.
+    let mut vibrando: Option<(Quien, (u8, u8))> = None;
     loop {
         let t = Instant::now();
         let now = ahora();
@@ -109,12 +119,14 @@ fn bucle(handle: AppHandle) {
             v.busca_slot();
         }
         let slot_virtual = virt.as_ref().ok().and_then(|v| v.slot);
-        // Primero el de Stadia, leído directamente. Si no, el primer mando XInput que no sea el virtual; hasta saber cuál
-        // es el virtual, ninguno: podría leerse a sí mismo.
-        let real: Option<(Option<u32>, Pad)> = match stadia.pad() {
-            Some(p) => Some((None, p)),
+        // Primero los que se leen directamente, el último que se haya tocado. Si no, el primer mando XInput que no sea el
+        // virtual; hasta saber cuál es el virtual, ninguno: podría leerse a sí mismo.
+        let directos = [(Quien::Stadia, stadia.pad()), (Quien::Steam, steam.pad())];
+        let directo = directos.into_iter().filter_map(|(q, p)| p.map(|(p, t)| (q, p, t))).max_by_key(|x| x.2);
+        let real: Option<(Quien, Pad)> = match directo {
+            Some((q, p, _)) => Some((q, p)),
             None if virt.is_ok() && slot_virtual.is_none() => None,
-            None => mandos::real(slot_virtual).map(|(i, p)| (Some(i), p)),
+            None => mandos::real(slot_virtual).map(|(i, p)| (Quien::Xbox(i), p)),
         };
         let abierto = app.abierto.ahora();
         let c = app.config.lock().unwrap().for_game(abierto);
@@ -213,17 +225,23 @@ fn bucle(handle: AppHandle) {
         // Los avisos de BodyLink, por encima de lo que vibre el juego. Solo se manda cuando cambia algo.
         let juego = virt.as_ref().map_or((0, 0), |v| v.vibra_juego());
         let quiere = if now < vibra_hasta { (180, 180) } else { juego };
-        if let Some((slot, _)) = real && vibrando != Some((slot, quiere)) {
-            match slot {
-                Some(i) => mandos::vibra(i, quiere),
-                None => stadia.vibra(quiere),
+        if let Some((q, _)) = real && vibrando != Some((q, quiere)) {
+            let vibra = |q, v| match q {
+                Quien::Xbox(i) => mandos::vibra(i, v),
+                Quien::Stadia => stadia.vibra(v),
+                Quien::Steam => steam.vibra(v),
+            };
+            // Al cambiar de mando, el de antes se calla.
+            if let Some((antes, _)) = vibrando && antes != q {
+                vibra(antes, (0, 0));
             }
-            vibrando = Some((slot, quiere));
+            vibra(q, quiere);
+            vibrando = Some((q, quiere));
         }
         {
             let mut v = app.vivo.lock().unwrap();
             v.real = real.map(|r| r.1);
-            v.fuente = real.map(|r| if r.0.is_none() { "Stadia".to_string() } else { "Xbox".to_string() });
+            v.fuente = real.map(|r| match r.0 { Quien::Stadia => "Stadia", Quien::Steam => "Steam Controller", Quien::Xbox(_) => "Xbox" }.to_string());
             v.virtual_pad = out.pad;
             v.virtual_slot = slot_virtual;
             v.virtual_error = error;

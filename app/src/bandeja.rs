@@ -112,5 +112,7 @@ pub fn sal(handle: &AppHandle) {
             std::thread::sleep(Duration::from_millis(100));
         }
     }
+    // Steam vuelve a tener su mando.
+    crate::hidhide::suelta_steam();
     handle.exit(0);
 }
